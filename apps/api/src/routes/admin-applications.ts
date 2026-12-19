@@ -182,7 +182,7 @@ export async function adminApplicationRoutes(app: FastifyInstance): Promise<void
       }
 
       const now = new Date().toISOString();
-      await supabaseAdmin
+      const { error: appErr } = await supabaseAdmin
         .from('shop_applications')
         .update({
           application_status: 'APPROVED',
@@ -192,8 +192,12 @@ export async function adminApplicationRoutes(app: FastifyInstance): Promise<void
         })
         .eq('id', detail.application.id);
 
+      if (appErr) {
+        throw new AppError(500, 'APPROVE_FAILED', `Unable to update application: ${appErr.message}`);
+      }
+
       // Approval !== Activation: shop becomes APPROVED and stays not accepting orders
-      await supabaseAdmin
+      const { error: shopErr } = await supabaseAdmin
         .from('shops')
         .update({
           shop_status: 'APPROVED',
@@ -202,13 +206,17 @@ export async function adminApplicationRoutes(app: FastifyInstance): Promise<void
         })
         .eq('id', detail.shop.id);
 
+      if (shopErr) {
+        throw new AppError(500, 'APPROVE_SHOP_FAILED', `Unable to update shop: ${shopErr.message}`);
+      }
+
       await Promise.all([
         supabaseAdmin.from('application_review_history').insert({
           application_id: detail.application.id,
           shop_id: detail.shop.id,
           reviewer_id: adminId,
           action: 'APPROVED',
-          from_status: 'PENDING_REVIEW',
+          from_status: detail.application.application_status,
           to_status: 'APPROVED',
           remarks: remarks ?? 'Application approved by platform administrator',
         }),
@@ -270,7 +278,7 @@ export async function adminApplicationRoutes(app: FastifyInstance): Promise<void
           shop_id: detail.shop.id,
           reviewer_id: adminId,
           action: 'CHANGES_REQUESTED',
-          from_status: 'PENDING_REVIEW',
+          from_status: detail.application.application_status,
           to_status: 'CHANGES_REQUESTED',
           remarks,
         }),
@@ -337,7 +345,7 @@ export async function adminApplicationRoutes(app: FastifyInstance): Promise<void
           shop_id: detail.shop.id,
           reviewer_id: adminId,
           action: 'REJECTED',
-          from_status: 'PENDING_REVIEW',
+          from_status: detail.application.application_status,
           to_status: 'REJECTED',
           remarks,
         }),

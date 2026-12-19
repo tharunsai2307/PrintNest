@@ -99,7 +99,9 @@ export function AdminApplicationReview() {
   }
 
   const detail = detailQuery.data;
-  const canDecide = detail.application.application_status === 'PENDING_REVIEW';
+  const canDecide =
+    detail.application.application_status === 'PENDING_REVIEW' ||
+    (detail.application.application_status as string) === 'PENDING';
 
   return (
     <div className="space-y-6">
