@@ -448,7 +448,7 @@ ALTER TABLE public.shop_applications
 -- Prevent duplicate active applications for the same shop
 CREATE UNIQUE INDEX IF NOT EXISTS uq_shop_active_application
   ON public.shop_applications(shop_id)
-  WHERE application_status IN ('DRAFT', 'PENDING_REVIEW', 'CHANGES_REQUESTED', 'APPROVED');
+  WHERE application_status <> 'REJECTED';
 
 -- ---------------------------------------------------------------------------
 -- 3. Update shop_pricing for INR currency & configurable pricing units
