@@ -118,7 +118,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       const me = await loadBackendProfile();
       if (!me) {
-        throw new Error('Account profile could not be verified. Please contact support.');
+        throw new Error(
+          'Unable to reach API or verify account profile. Check CORS_ORIGIN and VITE_API_BASE_URL.'
+        );
       }
 
       return me.profile.role;

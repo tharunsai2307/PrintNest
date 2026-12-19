@@ -54,7 +54,7 @@ export async function buildApp() {
   });
 
   const allowedOrigins = env.CORS_ORIGIN.split(',')
-    .map((origin) => origin.trim())
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
   await app.register(cors, {
