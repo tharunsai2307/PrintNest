@@ -1,4 +1,4 @@
-﻿-- QuickXerox SQL Batch: 02_phase2_onboarding_and_storage.sql
+-- QuickXerox SQL Batch: 02_phase2_onboarding_and_storage.sql
 
 
 -- SOURCE: 0003_phase2_onboarding.sql

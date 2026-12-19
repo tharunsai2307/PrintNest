@@ -3,9 +3,6 @@
 -- ---------------------------------------------------------------------------
 -- 1. Harden SECURITY DEFINER functions & revoke public/anon/authenticated RPC access
 -- ---------------------------------------------------------------------------
-REVOKE ALL ON FUNCTION public.create_order_atomic(JSONB) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.create_order_atomic(JSONB) TO service_role;
-
 REVOKE ALL ON FUNCTION public.handle_new_auth_user() FROM PUBLIC, anon, authenticated;
 
 -- Replace create_order_atomic with full server-side shop/QR/amount validation
