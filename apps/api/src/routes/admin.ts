@@ -4,7 +4,9 @@ import { requireAuth, requireRole } from '../middleware/auth';
 import { supabaseAdmin } from '../lib/supabase';
 import { sendSuccess } from '../lib/response';
 import { AppError } from '../plugins/error-handler';
-import { cacheGet, cacheSet } from '../lib/redis';
+import { cacheGet, cacheSet, getRedisClient } from '../lib/redis';
+import { paymentProvider } from '../services/payment-provider';
+import { documentCleanupWorker } from '../workers/document-cleanup';
 
 export async function adminRoutes(app: FastifyInstance): Promise<void> {
   app.get(
@@ -82,6 +84,68 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
 
       await cacheSet('admin:overview', payload, 30);
       return sendSuccess(reply, payload);
+    }
+  );
+
+  // Operational monitoring endpoint for PLATFORM_ADMIN
+  app.get(
+    '/admin/operations',
+    { preHandler: [requireAuth, requireRole('PLATFORM_ADMIN')] },
+    async (_request, reply) => {
+      const [
+        dbCheck,
+        storageCheck,
+        pendingCleanupRes,
+        failedCleanupRes,
+        onlineAgentsRes,
+        totalAgentsRes,
+        failedPrintJobsRes,
+        failedWebhooksRes,
+      ] = await Promise.all([
+        supabaseAdmin.from('profiles').select('id').limit(1),
+        supabaseAdmin.storage.getBucket('customer-temp-docs'),
+        supabaseAdmin
+          .from('order_files')
+          .select('id', { count: 'exact', head: true })
+          .eq('file_status', 'DELETE_PENDING'),
+        supabaseAdmin
+          .from('order_files')
+          .select('id', { count: 'exact', head: true })
+          .eq('file_status', 'DELETE_PENDING')
+          .gt('cleanup_attempts', 0),
+        supabaseAdmin
+          .from('print_agents')
+          .select('id', { count: 'exact', head: true })
+          .eq('is_active', true)
+          .eq('is_online', true),
+        supabaseAdmin
+          .from('print_agents')
+          .select('id', { count: 'exact', head: true })
+          .eq('is_active', true),
+        supabaseAdmin
+          .from('print_jobs')
+          .select('id', { count: 'exact', head: true })
+          .eq('job_status', 'FAILED'),
+        supabaseAdmin
+          .from('payment_webhook_events')
+          .select('id', { count: 'exact', head: true })
+          .eq('status', 'FAILED'),
+      ]);
+
+      return sendSuccess(reply, {
+        apiStatus: 'ok',
+        databaseConnected: !dbCheck.error,
+        storageAvailable: !storageCheck.error,
+        redisConnected: Boolean(getRedisClient()),
+        paymentProviderConfigured: paymentProvider.isConfigured(),
+        cleanupWorker: documentCleanupWorker.getStatus(),
+        pendingCleanupFiles: pendingCleanupRes.count ?? 0,
+        failedCleanupFiles: failedCleanupRes.count ?? 0,
+        onlinePrintAgents: onlineAgentsRes.count ?? 0,
+        totalActivePrintAgents: totalAgentsRes.count ?? 0,
+        failedPrintJobs: failedPrintJobsRes.count ?? 0,
+        failedWebhooks: failedWebhooksRes.count ?? 0,
+      });
     }
   );
 }

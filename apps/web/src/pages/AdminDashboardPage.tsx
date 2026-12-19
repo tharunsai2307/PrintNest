@@ -8,6 +8,7 @@ import type {
   Shop,
 } from '@quickxerox/shared';
 import {
+  Activity,
   AlertCircle,
   Ban,
   CheckCircle2,
@@ -35,6 +36,7 @@ const adminNavItems: NavItem[] = [
   { label: 'Rejected Applications', to: '/admin/rejected', icon: XCircle },
   { label: 'Suspended Shops', to: '/admin/suspended', icon: Ban },
   { label: 'Audit Logs', to: '/admin/audit-logs', icon: FileText },
+  { label: 'Operations Health', to: '/admin/operations', icon: Activity },
 ];
 
 function AdminOverview() {
@@ -420,6 +422,92 @@ function AdminAuditLogsView() {
   );
 }
 
+function AdminOperationsView() {
+  const { data, isLoading } = useQuery({
+    queryKey: ['admin-operations'],
+    queryFn: () =>
+      apiRequest<{
+        apiStatus: string;
+        databaseConnected: boolean;
+        storageAvailable: boolean;
+        redisConnected: boolean;
+        paymentProviderConfigured: boolean;
+        cleanupWorker: {
+          enabled: boolean;
+          lastRunAt: string | null;
+          lastRunError: string | null;
+          totalDeletedCount: number;
+        };
+        pendingCleanupFiles: number;
+        failedCleanupFiles: number;
+        onlinePrintAgents: number;
+        totalActivePrintAgents: number;
+        failedPrintJobs: number;
+        failedWebhooks: number;
+      }>('/admin/operations'),
+    refetchInterval: 15000,
+  });
+
+  if (isLoading || !data) {
+    return (
+      <Card>
+        <CardContent className="py-10 text-sm text-muted-foreground">
+          Loading operational health...
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      <h2 className="text-xl font-semibold tracking-tight text-foreground">
+        Operational Health &amp; Monitoring
+      </h2>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardDescription>Core Services</CardDescription>
+            <CardTitle className="text-base">
+              DB: {data.databaseConnected ? 'Connected' : 'Error'} &middot; Storage:{' '}
+              {data.storageAvailable ? 'Available' : 'Error'}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-muted-foreground">
+            Redis: {data.redisConnected ? 'Connected' : 'Disabled (In-Memory)'} &middot; Razorpay:{' '}
+            {data.paymentProviderConfigured ? 'Configured' : 'Unconfigured'}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardDescription>Zero-Persistent-Document Cleanup</CardDescription>
+            <CardTitle className="text-base">
+              {data.cleanupWorker.enabled ? 'Worker Running' : 'Stopped'}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-muted-foreground">
+            Pending: {data.pendingCleanupFiles} &middot; Failed: {data.failedCleanupFiles} &middot;
+            Deleted (session): {data.cleanupWorker.totalDeletedCount}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-2">
+            <CardDescription>Print Agents &amp; Webhooks</CardDescription>
+            <CardTitle className="text-base">
+              {data.onlinePrintAgents}/{data.totalActivePrintAgents} Agents Online
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="text-xs text-muted-foreground">
+            Failed Print Jobs: {data.failedPrintJobs} &middot; Failed Webhooks:{' '}
+            {data.failedWebhooks}
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
 export function AdminDashboardPage() {
   return (
     <DashboardShell
@@ -451,6 +539,7 @@ export function AdminDashboardPage() {
           element={<AdminShopsByStatus status="SUSPENDED" title="Suspended Shops" />}
         />
         <Route path="audit-logs" element={<AdminAuditLogsView />} />
+        <Route path="operations" element={<AdminOperationsView />} />
       </Routes>
     </DashboardShell>
   );

@@ -20,6 +20,9 @@ const envSchema = z.object({
   RAZORPAY_KEY_ID: z.string().optional(),
   RAZORPAY_KEY_SECRET: z.string().optional(),
   RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
+  CLEANUP_INTERVAL_MS: z.coerce.number().int().min(5000).default(60000),
+  UNATTACHED_UPLOAD_TTL_MINUTES: z.coerce.number().int().min(10).default(120),
+  ABANDONED_ORDER_TTL_HOURS: z.coerce.number().int().min(1).default(24),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -37,6 +40,14 @@ if (
   (!parsed.data.PAYMENT_ENCRYPTION_KEY || parsed.data.PAYMENT_ENCRYPTION_KEY.length < 32)
 ) {
   console.error('PAYMENT_ENCRYPTION_KEY (min 32 chars) is required in production');
+  process.exit(1);
+}
+
+if (
+  parsed.data.NODE_ENV === 'production' &&
+  parsed.data.CORS_ORIGIN.includes('*')
+) {
+  console.error('CORS_ORIGIN cannot contain wildcard "*" in production');
   process.exit(1);
 }
 

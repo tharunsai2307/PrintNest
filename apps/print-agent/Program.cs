@@ -1,18 +1,17 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Net.WebSockets;
-using System.Text;
 using System.Text.Json;
 
 namespace QuickXerox.PrintAgent;
 
 internal static class Program
 {
-    private static readonly HashSet<string> ProcessedJobIds = new();
+    private static readonly JobStateStore JobStore = new();
 
     public static async Task Main(string[] args)
     {
-        Console.WriteLine("QuickXerox Windows Print Agent v0.4.0");
+        Console.WriteLine("QuickXerox Windows Print Agent v0.5.0");
 
         if (args.Contains("--configure", StringComparer.OrdinalIgnoreCase))
         {
@@ -128,10 +127,25 @@ internal static class Program
         foreach (var job in jobs.EnumerateArray())
         {
             var jobId = job.GetProperty("id").GetString() ?? "";
-            if (string.IsNullOrEmpty(jobId) || ProcessedJobIds.Contains(jobId)) continue;
+            if (string.IsNullOrEmpty(jobId)) continue;
+
+            if (JobStore.ShouldSkipAutomaticPrint(jobId, out var existing))
+            {
+                // If job was Submitted locally but backend ack failed, retry ack without reprinting
+                if (existing?.State == LocalJobState.Submitted && existing.SpoolerJobId is not null)
+                {
+                    await http.PostAsJsonAsync($"agent/jobs/{jobId}/status", new
+                    {
+                        status = "SUBMITTED_TO_SPOOLER",
+                        spooler_job_id = existing.SpoolerJobId
+                    }, ct);
+                }
+                continue;
+            }
 
             try
             {
+                JobStore.SetState(jobId, LocalJobState.Received);
                 await http.PostAsJsonAsync($"agent/jobs/{jobId}/status", new { status = "AGENT_RECEIVED" }, ct);
 
                 var dlResp = await http.GetAsync($"agent/jobs/{jobId}/download", ct);
@@ -146,24 +160,43 @@ internal static class Program
 
                 var item = job.GetProperty("order_items");
                 var copies = item.GetProperty("copies").GetInt32();
+                var paperSize = item.GetProperty("paper_size").GetString() ?? "A4";
+                var color = string.Equals(item.GetProperty("print_mode").GetString(), "COLOR", StringComparison.OrdinalIgnoreCase);
                 var landscape = string.Equals(item.GetProperty("orientation").GetString(), "LANDSCAPE", StringComparison.OrdinalIgnoreCase);
                 var duplex = string.Equals(item.GetProperty("sidedness").GetString(), "DOUBLE_SIDED", StringComparison.OrdinalIgnoreCase);
+                var pageSelection = item.GetProperty("page_selection").GetString() ?? "ALL";
                 var printerName = job.TryGetProperty("printer_name", out var pn) && pn.ValueKind == JsonValueKind.String
                     ? pn.GetString()
                     : null;
 
-                var spoolId = SpoolerService.SubmitToSpooler(fileBytes, mimeType, printerName, copies, landscape, duplex);
-                ProcessedJobIds.Add(jobId);
+                // Mark Submitting before spooler call; if interrupted here, state becomes Uncertain and will not auto-reprint
+                JobStore.SetState(jobId, LocalJobState.Submitting);
+                var result = SpoolerService.SubmitToSpooler(
+                    fileBytes,
+                    mimeType,
+                    printerName,
+                    copies,
+                    paperSize,
+                    color,
+                    landscape,
+                    duplex,
+                    pageSelection
+                );
+
+                JobStore.SetState(jobId, LocalJobState.Submitted, result.SpoolerJobId,
+                    result.CapabilityWarnings.Count > 0 ? string.Join(" ", result.CapabilityWarnings) : null);
 
                 await http.PostAsJsonAsync($"agent/jobs/{jobId}/status", new
                 {
                     status = "SUBMITTED_TO_SPOOLER",
                     printer_name = printerName ?? "Default",
-                    spooler_job_id = spoolId,
+                    spooler_job_id = result.SpoolerJobId,
+                    error_message = result.CapabilityWarnings.Count > 0 ? string.Join(" ", result.CapabilityWarnings) : null
                 }, ct);
             }
             catch (Exception ex)
             {
+                JobStore.SetState(jobId, LocalJobState.Failed, note: ex.Message);
                 await http.PostAsJsonAsync($"agent/jobs/{jobId}/status", new
                 {
                     status = "FAILED",

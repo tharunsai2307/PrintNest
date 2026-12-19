@@ -21,7 +21,7 @@ const ALLOWED_ORDER_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
   AWAITING_PAYMENT: ['CONFIRMED', 'CANCELLED', 'EXPIRED'],
   CONFIRMED: ['PRINTING', 'CANCELLED'],
   PRINTING: ['SUBMITTED_TO_PRINTER', 'READY_FOR_PICKUP', 'CANCELLED'],
-  SUBMITTED_TO_PRINTER: ['READY_FOR_PICKUP', 'COMPLETED', 'CANCELLED'],
+  SUBMITTED_TO_PRINTER: ['READY_FOR_PICKUP', 'CANCELLED'],
   READY_FOR_PICKUP: ['COMPLETED', 'CANCELLED'],
   COMPLETED: [],
   CANCELLED: [],
@@ -427,6 +427,20 @@ export async function ownerOperationRoutes(app: FastifyInstance): Promise<void> 
 
     if (updateErr || !updated) {
       throw new AppError(500, 'ORDER_UPDATE_FAILED', 'Unable to update order status');
+    }
+
+    // Zero-Persistent-Document Policy: mark customer files DELETE_PENDING only after
+    // COMPLETED (handover confirmed) or CANCELLED.
+    if (to_status === 'COMPLETED' || to_status === 'CANCELLED') {
+      await supabaseAdmin
+        .from('order_files')
+        .update({
+          file_status: 'DELETE_PENDING',
+          deletion_requested_at: new Date().toISOString(),
+        })
+        .eq('order_id', id)
+        .eq('shop_id', shop.id)
+        .eq('file_status', 'AVAILABLE');
     }
 
     await supabaseAdmin.from('order_status_history').insert({

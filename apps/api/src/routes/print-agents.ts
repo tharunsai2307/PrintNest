@@ -7,6 +7,7 @@ import {
   registerPrintAgentSchema,
   type PrintAgent,
   type PrintJob,
+  type PrintJobStatus,
 } from '@quickxerox/shared';
 import { requireAuth, requireRole } from '../middleware/auth';
 import { supabaseAdmin } from '../lib/supabase';
@@ -25,6 +26,15 @@ declare module 'fastify' {
     printAgent?: AuthenticatedAgent;
   }
 }
+
+const ALLOWED_AGENT_JOB_TRANSITIONS: Record<PrintJobStatus, PrintJobStatus[]> = {
+  CREATED: ['AGENT_RECEIVED', 'FAILED'],
+  DISPATCHED: ['AGENT_RECEIVED', 'FAILED'],
+  AGENT_RECEIVED: ['SUBMITTED_TO_SPOOLER', 'FAILED'],
+  SUBMITTED_TO_SPOOLER: ['COMPLETED', 'FAILED'],
+  FAILED: [],
+  COMPLETED: [],
+};
 
 const agentSockets = new Map<string, WebSocket>();
 
@@ -253,6 +263,96 @@ export async function printAgentRoutes(app: FastifyInstance): Promise<void> {
     return sendSuccess(reply, { jobs: createdJobs }, 201);
   });
 
+  // Explicit owner-controlled reprint (audited, increments attempt_number)
+  app.post(
+    '/owner/print-jobs/:jobId/reprint',
+    { preHandler: ownerGuard },
+    async (request, reply) => {
+      const shop = await getOwnerShopOrThrow(request.authUser!.id);
+      const { jobId } = request.params as { jobId: string };
+      const { reason } = (request.body as { reason?: string } | undefined) ?? {};
+
+      const { data: oldJob } = await supabaseAdmin
+        .from('print_jobs')
+        .select('*')
+        .eq('id', jobId)
+        .eq('shop_id', shop.id)
+        .maybeSingle<PrintJob>();
+
+      if (!oldJob) {
+        throw new AppError(404, 'PRINT_JOB_NOT_FOUND', 'Print job not found');
+      }
+
+      if (oldJob.job_status !== 'FAILED' && oldJob.job_status !== 'SUBMITTED_TO_SPOOLER') {
+        throw new AppError(
+          409,
+          'REPRINT_NOT_ALLOWED',
+          `Cannot reprint a job in status ${oldJob.job_status}`
+        );
+      }
+
+      // Mark previous job COMPLETED/FAILED if needed so uq_active_print_job_per_item allows new attempt
+      if (oldJob.job_status === 'SUBMITTED_TO_SPOOLER') {
+        await supabaseAdmin
+          .from('print_jobs')
+          .update({ job_status: 'FAILED', error_message: reason ?? 'Owner requested reprint' })
+          .eq('id', oldJob.id);
+      }
+
+      const { data: onlineAgent } = await supabaseAdmin
+        .from('print_agents')
+        .select('id')
+        .eq('shop_id', shop.id)
+        .eq('is_active', true)
+        .eq('is_online', true)
+        .limit(1)
+        .maybeSingle<{ id: string }>();
+
+      const { data: newJob, error: newErr } = await supabaseAdmin
+        .from('print_jobs')
+        .insert({
+          shop_id: shop.id,
+          order_id: oldJob.order_id,
+          order_item_id: oldJob.order_item_id,
+          order_file_id: oldJob.order_file_id,
+          agent_id: onlineAgent?.id ?? null,
+          job_status: onlineAgent ? 'DISPATCHED' : 'CREATED',
+          attempt_number: oldJob.attempt_number + 1,
+          printer_name: oldJob.printer_name,
+          dispatched_at: onlineAgent ? new Date().toISOString() : null,
+        })
+        .select('*')
+        .single<PrintJob>();
+
+      if (newErr || !newJob) {
+        throw new AppError(500, 'REPRINT_FAILED', 'Unable to create reprint job');
+      }
+
+      if (onlineAgent) {
+        await supabaseAdmin.from('print_agent_events').insert({
+          agent_id: onlineAgent.id,
+          shop_id: shop.id,
+          print_job_id: newJob.id,
+          event_type: 'OWNER_REPRINT_REQUESTED',
+          message: reason ?? `Reprint attempt #${newJob.attempt_number}`,
+        });
+
+        const sock = agentSockets.get(onlineAgent.id);
+        if (sock && sock.readyState === 1) {
+          sock.send(
+            JSON.stringify({
+              type: 'PRINT_JOBS_AVAILABLE',
+              orderId: newJob.order_id,
+              jobIds: [newJob.id],
+            })
+          );
+        }
+      }
+
+      return sendSuccess(reply, { job: newJob }, 201);
+    }
+  );
+
   // -------------------------------------------------------------------------
   // Desktop Print Agent Endpoints (Authenticated via shop-scoped Bearer token)
   // -------------------------------------------------------------------------
@@ -359,6 +459,15 @@ export async function printAgentRoutes(app: FastifyInstance): Promise<void> {
       // Idempotent retry handling: if already at target status, return cleanly
       if (job.job_status === body.status) {
         return sendSuccess(reply, { job, idempotent: true });
+      }
+
+      const allowedTargets = ALLOWED_AGENT_JOB_TRANSITIONS[job.job_status] ?? [];
+      if (!allowedTargets.includes(body.status)) {
+        throw new AppError(
+          409,
+          'INVALID_PRINT_JOB_TRANSITION',
+          `Cannot transition print job from ${job.job_status} to ${body.status}`
+        );
       }
 
       const now = new Date().toISOString();

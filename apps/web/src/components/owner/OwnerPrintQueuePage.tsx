@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { Loader2, Printer } from 'lucide-react';
+import { Loader2, Printer, RefreshCw } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -25,10 +25,23 @@ interface PrintQueueRow {
 }
 
 export function OwnerPrintQueuePage() {
+  const queryClient = useQueryClient();
+
   const { data, isLoading } = useQuery({
     queryKey: ['owner-print-jobs'],
     queryFn: () => apiRequest<{ jobs: PrintQueueRow[] }>('/owner/print-jobs'),
     refetchInterval: 10000,
+  });
+
+  const reprintMutation = useMutation({
+    mutationFn: (jobId: string) =>
+      apiRequest(`/owner/print-jobs/${jobId}/reprint`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: 'Owner initiated manual reprint' }),
+      }),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['owner-print-jobs'] });
+    },
   });
 
   const jobs = data?.jobs ?? [];
@@ -101,11 +114,25 @@ export function OwnerPrintQueuePage() {
                       </Badge>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <Link to={`/owner/orders/${job.order_id}`}>
-                        <Button size="sm" variant="outline">
-                          Open
-                        </Button>
-                      </Link>
+                      <div className="flex justify-end gap-2">
+                        {(job.job_status === 'FAILED' ||
+                          job.job_status === 'SUBMITTED_TO_SPOOLER') && (
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            disabled={reprintMutation.isPending}
+                            onClick={() => reprintMutation.mutate(job.id)}
+                          >
+                            <RefreshCw className="h-3.5 w-3.5" />
+                            Reprint
+                          </Button>
+                        )}
+                        <Link to={`/owner/orders/${job.order_id}`}>
+                          <Button size="sm" variant="outline">
+                            Open
+                          </Button>
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 ))}

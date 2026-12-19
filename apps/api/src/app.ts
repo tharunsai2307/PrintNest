@@ -1,5 +1,6 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
 import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
@@ -22,6 +23,7 @@ import { wsRoutes } from './routes/ws';
 
 export async function buildApp() {
   const app = Fastify({
+    bodyLimit: 1048576,
     logger: {
       level: env.LOG_LEVEL,
       redact: {
@@ -34,10 +36,20 @@ export async function buildApp() {
           '*.account_number_encrypted',
           '*.ifsc_code',
           '*.upi_id',
+          '*.signed_url',
+          '*.download_url',
+          '*.credential',
+          '*.razorpay_signature',
+          '*.tracking_token',
         ],
         censor: '[REDACTED]',
       },
     },
+  });
+
+  await app.register(helmet, {
+    contentSecurityPolicy: false,
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
   });
 
   const allowedOrigins = env.CORS_ORIGIN.split(',')

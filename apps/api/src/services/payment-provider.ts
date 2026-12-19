@@ -8,6 +8,15 @@ export interface ProviderOrderResult {
   keyId: string;
 }
 
+export interface ProviderPaymentDetails {
+  id: string;
+  order_id: string;
+  amount: number;
+  currency: string;
+  status: string;
+  captured: boolean;
+}
+
 export interface PaymentProvider {
   readonly name: 'RAZORPAY';
   isConfigured(): boolean;
@@ -16,6 +25,7 @@ export interface PaymentProvider {
     receipt: string;
     notes?: Record<string, string>;
   }): Promise<ProviderOrderResult>;
+  fetchPayment(paymentId: string): Promise<ProviderPaymentDetails>;
   verifyPaymentSignature(params: {
     orderId: string;
     paymentId: string;
@@ -35,6 +45,10 @@ class RazorpayProvider implements PaymentProvider {
     );
   }
 
+  private getBasicAuthHeader(): string {
+    return Buffer.from(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`).toString('base64');
+  }
+
   async createOrder(params: {
     amountPaise: number;
     receipt: string;
@@ -44,14 +58,10 @@ class RazorpayProvider implements PaymentProvider {
       throw new Error('Online payment provider is not configured');
     }
 
-    const auth = Buffer.from(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`).toString(
-      'base64'
-    );
-
     const response = await fetch('https://api.razorpay.com/v1/orders', {
       method: 'POST',
       headers: {
-        Authorization: `Basic ${auth}`,
+        Authorization: `Basic ${this.getBasicAuthHeader()}`,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
@@ -73,6 +83,28 @@ class RazorpayProvider implements PaymentProvider {
       currency: 'INR',
       keyId: env.RAZORPAY_KEY_ID,
     };
+  }
+
+  async fetchPayment(paymentId: string): Promise<ProviderPaymentDetails> {
+    if (!this.isConfigured()) {
+      throw new Error('Online payment provider is not configured');
+    }
+
+    const response = await fetch(
+      `https://api.razorpay.com/v1/payments/${encodeURIComponent(paymentId)}`,
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Basic ${this.getBasicAuthHeader()}`,
+        },
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error(`Failed to fetch payment details from provider (${response.status})`);
+    }
+
+    return (await response.json()) as ProviderPaymentDetails;
   }
 
   verifyPaymentSignature(params: {
