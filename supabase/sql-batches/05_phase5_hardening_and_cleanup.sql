@@ -5,6 +5,8 @@
 
 -- QuickXerox Phase 5: Security Hardening, Webhook Recovery & Document Cleanup
 
+ALTER TYPE public.application_status ADD VALUE IF NOT EXISTS 'PENDING_REVIEW';
+
 -- ---------------------------------------------------------------------------
 -- 1. Harden SECURITY DEFINER functions & revoke public/anon/authenticated RPC access
 -- ---------------------------------------------------------------------------
