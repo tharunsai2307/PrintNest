@@ -25,6 +25,7 @@ export function useRealtimeNotifications(enabled: boolean) {
       socket.onmessage = () => {
         void queryClient.invalidateQueries({ queryKey: ['owner-applications'] });
         void queryClient.invalidateQueries({ queryKey: ['owner-application-detail'] });
+        void queryClient.invalidateQueries({ queryKey: ['owner-orders'] });
         void queryClient.invalidateQueries({ queryKey: ['admin-overview'] });
         void queryClient.invalidateQueries({ queryKey: ['admin-applications'] });
         void queryClient.invalidateQueries({ queryKey: ['admin-application-detail'] });

@@ -14,6 +14,9 @@ const envSchema = z.object({
   RATE_LIMIT_MAX: z.coerce.number().int().min(10).default(120),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(60000),
   PAYMENT_ENCRYPTION_KEY: z.string().optional(),
+  PUBLIC_APP_URL: z.string().url().default('http://localhost:5173'),
+  MAX_CUSTOMER_FILE_BYTES: z.coerce.number().int().min(1048576).default(26214400),
+  MAX_FILES_PER_ORDER: z.coerce.number().int().min(1).max(50).default(10),
 });
 
 const parsed = envSchema.safeParse(process.env);

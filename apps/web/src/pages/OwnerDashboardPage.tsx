@@ -16,16 +16,18 @@ import { apiRequest } from '@/lib/api';
 import { useRealtimeNotifications } from '@/hooks/useRealtimeNotifications';
 import { DashboardShell, type NavItem } from '@/components/layout/DashboardShell';
 import { ApplicationWizard } from '@/components/owner/ApplicationWizard';
+import { OwnerQrPage } from '@/components/owner/OwnerQrPage';
+import { OwnerOrdersPage } from '@/components/owner/OwnerOrdersPage';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 
 const ownerNavItems: NavItem[] = [
   { label: 'Shop Application', to: '/owner', icon: LayoutDashboard },
-  { label: 'Print Queue', to: '/owner/orders', icon: Printer, badge: 'Phase 3' },
-  { label: 'Pricing Matrix', to: '/owner/pricing', icon: SlidersHorizontal, badge: 'Phase 3' },
-  { label: 'Counter QR Code', to: '/owner/qr', icon: QrCode, badge: 'Phase 3' },
-  { label: 'Shop Settings', to: '/owner/settings', icon: Settings, badge: 'Phase 3' },
+  { label: 'Customer Orders', to: '/owner/orders', icon: Printer },
+  { label: 'Counter QR Code', to: '/owner/qr', icon: QrCode },
+  { label: 'Pricing Matrix', to: '/owner/pricing', icon: SlidersHorizontal, badge: 'Phase 4' },
+  { label: 'Shop Settings', to: '/owner/settings', icon: Settings, badge: 'Phase 4' },
 ];
 
 function OwnerOverview() {
@@ -144,30 +146,14 @@ export function OwnerDashboardPage() {
     >
       <Routes>
         <Route index element={<OwnerOverview />} />
-        <Route
-          path="orders"
-          element={
-            <OwnerModulePlaceholder
-              title="Print Queue"
-              description="Walk-in customer print orders and document queue management are scheduled for Phase 3."
-            />
-          }
-        />
+        <Route path="orders" element={<OwnerOrdersPage />} />
+        <Route path="qr" element={<OwnerQrPage />} />
         <Route
           path="pricing"
           element={
             <OwnerModulePlaceholder
               title="Ongoing Pricing Management"
-              description="Ongoing post-activation pricing management will be enabled in Phase 3. Initial pricing is configured inside your Shop Application."
-            />
-          }
-        />
-        <Route
-          path="qr"
-          element={
-            <OwnerModulePlaceholder
-              title="Counter QR Code"
-              description="Shop-specific QR code generation for walk-in customer ordering will be enabled after operational activation in Phase 3."
+              description="Ongoing post-activation pricing management will be enabled in Phase 4. Initial pricing is configured inside your Shop Application."
             />
           }
         />
@@ -176,7 +162,7 @@ export function OwnerDashboardPage() {
           element={
             <OwnerModulePlaceholder
               title="Operational Settings"
-              description="Shop activation and live order intake controls will be enabled in Phase 3."
+              description="Shop operational controls will be expanded in Phase 4."
             />
           }
         />

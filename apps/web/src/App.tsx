@@ -6,6 +6,8 @@ import { LandingPage } from '@/pages/LandingPage';
 import { LoginPage } from '@/pages/LoginPage';
 import { RegisterPage } from '@/pages/RegisterPage';
 import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage';
+import { PublicShopPage } from '@/pages/PublicShopPage';
+import { OrderTrackingPage } from '@/pages/OrderTrackingPage';
 import { OwnerDashboardPage } from '@/pages/OwnerDashboardPage';
 import { AdminDashboardPage } from '@/pages/AdminDashboardPage';
 
@@ -29,6 +31,8 @@ export function App() {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route path="/shop/:publicSlug" element={<PublicShopPage />} />
+            <Route path="/track/:token" element={<OrderTrackingPage />} />
 
             {/* Shop Owner protected routes */}
             <Route element={<ProtectedRoute allowedRoles={['SHOP_OWNER']} />}>

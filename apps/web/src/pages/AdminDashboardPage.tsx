@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, Route, Routes } from 'react-router-dom';
 import type {
   AdminApplicationListItem,
@@ -31,6 +31,7 @@ const adminNavItems: NavItem[] = [
   { label: 'Overview', to: '/admin', icon: LayoutDashboard },
   { label: 'Pending Applications', to: '/admin/applications', icon: ClipboardCheck },
   { label: 'Approved Shops', to: '/admin/approved-shops', icon: CheckCircle2 },
+  { label: 'Active Shops', to: '/admin/active-shops', icon: Store },
   { label: 'Rejected Applications', to: '/admin/rejected', icon: XCircle },
   { label: 'Suspended Shops', to: '/admin/suspended', icon: Ban },
   { label: 'Audit Logs', to: '/admin/audit-logs', icon: FileText },
@@ -221,9 +222,47 @@ function AdminApplicationsList({ defaultStatus = 'ALL' }: { defaultStatus?: stri
 }
 
 function AdminShopsByStatus({ status, title }: { status: string; title: string }) {
+  const queryClient = useQueryClient();
+  const [suspendTargetId, setSuspendTargetId] = useState<string | null>(null);
+  const [suspendRemarks, setSuspendRemarks] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
+
   const { data, isLoading } = useQuery({
     queryKey: ['admin-shops', status],
     queryFn: () => apiRequest<{ shops: Shop[] }>(`/admin/shops?status=${status}`),
+  });
+
+  const activateMutation = useMutation({
+    mutationFn: (shopId: string) =>
+      apiRequest(`/admin/shops/${shopId}/activate`, { method: 'POST', body: JSON.stringify({}) }),
+    onSuccess: () => {
+      setActionError(null);
+      void queryClient.invalidateQueries({ queryKey: ['admin-shops'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin-overview'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin-audit-logs'] });
+    },
+    onError: (err) => {
+      setActionError(err instanceof Error ? err.message : 'Unable to activate shop.');
+    },
+  });
+
+  const suspendMutation = useMutation({
+    mutationFn: ({ shopId, remarks }: { shopId: string; remarks: string }) =>
+      apiRequest(`/admin/shops/${shopId}/suspend`, {
+        method: 'POST',
+        body: JSON.stringify({ remarks }),
+      }),
+    onSuccess: () => {
+      setSuspendTargetId(null);
+      setSuspendRemarks('');
+      setActionError(null);
+      void queryClient.invalidateQueries({ queryKey: ['admin-shops'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin-overview'] });
+      void queryClient.invalidateQueries({ queryKey: ['admin-audit-logs'] });
+    },
+    onError: (err) => {
+      setActionError(err instanceof Error ? err.message : 'Unable to suspend shop.');
+    },
   });
 
   const shops = data?.shops ?? [];
@@ -231,6 +270,11 @@ function AdminShopsByStatus({ status, title }: { status: string; title: string }
   return (
     <div className="space-y-4">
       <h2 className="text-xl font-semibold tracking-tight text-foreground">{title}</h2>
+      {actionError ? (
+        <div className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          {actionError}
+        </div>
+      ) : null}
       {isLoading ? (
         <Card>
           <CardContent className="py-10 text-sm text-muted-foreground">Loading shops...</CardContent>
@@ -249,7 +293,13 @@ function AdminShopsByStatus({ status, title }: { status: string; title: string }
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-base">{s.shop_name}</CardTitle>
-                  <Badge variant={s.shop_status === 'APPROVED' ? 'success' : 'destructive'}>
+                  <Badge
+                    variant={
+                      s.shop_status === 'ACTIVE' || s.shop_status === 'APPROVED'
+                        ? 'success'
+                        : 'destructive'
+                    }
+                  >
                     {s.shop_status}
                   </Badge>
                 </div>
@@ -257,8 +307,59 @@ function AdminShopsByStatus({ status, title }: { status: string; title: string }
                   {s.city}, {s.state} - {s.pincode}
                 </CardDescription>
               </CardHeader>
-              <CardContent className="text-xs text-muted-foreground">
-                Accepting orders: {s.is_accepting_orders ? 'Yes' : 'No (Awaiting Activation)'}
+              <CardContent className="space-y-3 text-xs text-muted-foreground">
+                <p>Accepting orders: {s.is_accepting_orders ? 'Yes' : 'No'}</p>
+                <div className="flex flex-wrap gap-2">
+                  {s.shop_status === 'APPROVED' ? (
+                    <Button
+                      size="sm"
+                      disabled={activateMutation.isPending}
+                      onClick={() => activateMutation.mutate(s.id)}
+                    >
+                      Activate Shop
+                    </Button>
+                  ) : null}
+                  {s.shop_status === 'ACTIVE' || s.shop_status === 'APPROVED' ? (
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      onClick={() => setSuspendTargetId(s.id)}
+                    >
+                      Suspend
+                    </Button>
+                  ) : null}
+                </div>
+                {suspendTargetId === s.id ? (
+                  <div className="space-y-2 rounded border bg-background p-3">
+                    <Input
+                      placeholder="Reason for suspension (min 5 chars)"
+                      value={suspendRemarks}
+                      onChange={(e) => setSuspendRemarks(e.target.value)}
+                    />
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        disabled={suspendMutation.isPending}
+                        onClick={() =>
+                          suspendMutation.mutate({ shopId: s.id, remarks: suspendRemarks })
+                        }
+                      >
+                        Confirm Suspend
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setSuspendTargetId(null);
+                          setSuspendRemarks('');
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
               </CardContent>
             </Card>
           ))}
@@ -336,6 +437,10 @@ export function AdminDashboardPage() {
         <Route
           path="approved-shops"
           element={<AdminShopsByStatus status="APPROVED" title="Approved Shops (Awaiting Activation)" />}
+        />
+        <Route
+          path="active-shops"
+          element={<AdminShopsByStatus status="ACTIVE" title="Active Shops" />}
         />
         <Route
           path="rejected"

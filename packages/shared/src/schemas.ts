@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   DAYS_OF_WEEK,
   DOCUMENT_TYPES,
+  ORIENTATIONS,
   PAPER_SIZES,
   PRICING_UNITS,
   PRINT_MODES,
@@ -138,4 +139,41 @@ export const adminRemarksRequiredSchema = z.object({
     .trim()
     .min(5, 'Please provide clear remarks (at least 5 characters)')
     .max(1000),
+});
+
+// ---------------------------------------------------------------------------
+// Phase 3: Customer Print Preferences, Quote & Order Creation Schemas
+// ---------------------------------------------------------------------------
+export const printPreferenceItemSchema = z.object({
+  order_file_id: z.string().uuid('Invalid uploaded file ID'),
+  service_type: z.enum(SERVICE_TYPES).default('PRINTING'),
+  paper_size: z.enum(PAPER_SIZES).default('A4'),
+  print_mode: z.enum(PRINT_MODES).default('BLACK_AND_WHITE'),
+  sidedness: z.enum(SIDEDNESS_OPTIONS).default('SINGLE_SIDED'),
+  orientation: z.enum(ORIENTATIONS).default('PORTRAIT'),
+  copies: z.coerce.number().int().min(1, 'At least 1 copy').max(500, 'Max 500 copies per item'),
+  page_selection: z.string().trim().max(100).default('ALL'),
+});
+
+export type PrintPreferenceItemInput = z.infer<typeof printPreferenceItemSchema>;
+
+export const orderQuoteSchema = z.object({
+  shop_slug: z.string().trim().min(1),
+  items: z.array(printPreferenceItemSchema).min(1, 'Add at least one document').max(20),
+});
+
+export type OrderQuoteInput = z.infer<typeof orderQuoteSchema>;
+
+export const createOrderSchema = z.object({
+  shop_slug: z.string().trim().min(1),
+  items: z.array(printPreferenceItemSchema).min(1, 'Add at least one document').max(20),
+  payment_method: z.enum(['ONLINE_PAYMENT', 'PAY_AT_SHOP']),
+  customer_note: z.string().trim().max(300).optional(),
+  idempotency_key: z.string().trim().min(8).max(120).optional(),
+});
+
+export type CreateOrderInput = z.infer<typeof createOrderSchema>;
+
+export const adminShopActionSchema = z.object({
+  remarks: z.string().trim().max(1000).optional(),
 });

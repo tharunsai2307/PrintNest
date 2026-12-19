@@ -8,8 +8,9 @@ interface ConnectedClient {
 }
 
 export interface WsNotificationEvent {
-  type: 'APPLICATION_SUBMITTED' | 'APPLICATION_STATUS_CHANGED';
-  applicationId: string;
+  type: 'APPLICATION_SUBMITTED' | 'APPLICATION_STATUS_CHANGED' | 'ORDER_CREATED';
+  applicationId?: string;
+  orderId?: string;
   shopId: string;
   status: string;
   timestamp: string;

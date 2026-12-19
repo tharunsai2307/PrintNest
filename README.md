@@ -2,7 +2,7 @@
 
 **QuickXerox** is a multi-tenant SaaS platform that connects independent Xerox and printing shops with walk-in customers through shop-specific QR codes—without requiring customer accounts or app installations.
 
-> **Current Status:** Phase 2 — Shop Onboarding & Admin Verification.
+> **Current Status:** Phase 3 — QR-Based Customer Ordering & Document Management.
 
 ## Architecture Overview
 
@@ -65,6 +65,8 @@ PrintNest/
    2. `supabase/migrations/0002_rls_policies.sql`
    3. `supabase/migrations/0003_phase2_onboarding.sql`
    4. `supabase/migrations/0004_phase2_rls_and_storage.sql`
+   5. `supabase/migrations/0005_phase3_ordering.sql`
+   6. `supabase/migrations/0006_phase3_rls_and_storage.sql`
 
 4. **Bootstrap the first Platform Administrator (optional, server-side only):**
 

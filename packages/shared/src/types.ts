@@ -110,6 +110,7 @@ export interface Shop {
   opening_hours: OpeningHours;
   shop_status: ShopStatus;
   is_accepting_orders: boolean;
+  minimum_order_charge?: number;
   approved_at?: string | null;
   activated_at?: string | null;
   created_at: string;
@@ -275,4 +276,180 @@ export interface AdminOverviewData {
   rejectedApplications: number;
   suspendedShops: number;
   activeOwners: number;
+}
+
+// ---------------------------------------------------------------------------
+// Phase 3: QR Codes, Customer Uploads, Pricing Quotes, Orders & Tracking
+// ---------------------------------------------------------------------------
+export const ORDER_STATUSES = [
+  'CREATED',
+  'AWAITING_PAYMENT',
+  'CONFIRMED',
+  'PRINTING',
+  'SUBMITTED_TO_PRINTER',
+  'READY_FOR_PICKUP',
+  'COMPLETED',
+  'CANCELLED',
+  'EXPIRED',
+] as const;
+export type OrderStatus = (typeof ORDER_STATUSES)[number];
+
+export const PAYMENT_METHODS = ['ONLINE_PAYMENT', 'PAY_AT_SHOP'] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+
+export const PAYMENT_STATUSES = [
+  'PENDING',
+  'PROCESSING',
+  'PAID',
+  'PAY_AT_SHOP',
+  'FAILED',
+  'REFUNDED',
+] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+export const ORDER_FILE_STATUSES = [
+  'UPLOADING',
+  'AVAILABLE',
+  'DELETE_PENDING',
+  'DELETED',
+  'UPLOAD_FAILED',
+] as const;
+export type OrderFileStatus = (typeof ORDER_FILE_STATUSES)[number];
+
+export const ORIENTATIONS = ['PORTRAIT', 'LANDSCAPE', 'AUTO'] as const;
+export type Orientation = (typeof ORIENTATIONS)[number];
+
+export interface ShopQrCode {
+  id: string;
+  shop_id: string;
+  public_slug: string;
+  qr_url: string;
+  is_active: boolean;
+  version: number;
+  created_at: string;
+  updated_at: string;
+  deactivated_at: string | null;
+}
+
+export interface PublicShopInfo {
+  shop_name: string;
+  public_slug: string;
+  description: string | null;
+  contact_number: string;
+  address: string;
+  city: string;
+  state: string;
+  pincode: string;
+  opening_hours: OpeningHours;
+  is_available: boolean;
+  unavailable_reason: string | null;
+  minimum_order_charge: number;
+  services: Array<{
+    id: string;
+    service_type: ServiceType;
+    paper_size: PaperSize;
+    print_mode: PrintMode;
+    sidedness: Sidedness;
+    price_per_page: number;
+    pricing_unit: PricingUnit;
+    custom_label: string | null;
+  }>;
+}
+
+export interface PublicUploadedFile {
+  id: string;
+  original_filename: string;
+  mime_type: string;
+  file_size_bytes: number;
+  page_count: number;
+  file_status: OrderFileStatus;
+  created_at: string;
+}
+
+export interface OrderQuoteItemResult {
+  order_file_id: string;
+  original_filename: string;
+  service_type: ServiceType;
+  paper_size: PaperSize;
+  print_mode: PrintMode;
+  sidedness: Sidedness;
+  orientation: Orientation;
+  copies: number;
+  page_selection: string;
+  selected_page_count: number;
+  sheet_count: number;
+  billable_quantity: number;
+  unit_price: number;
+  pricing_unit: PricingUnit;
+  line_total: number;
+  currency: 'INR';
+}
+
+export interface OrderQuoteResult {
+  items: OrderQuoteItemResult[];
+  subtotal: number;
+  minimum_order_charge: number;
+  total_amount: number;
+  currency: 'INR';
+}
+
+export interface OrderSummary {
+  id: string;
+  shop_id: string;
+  order_number: string;
+  order_status: OrderStatus;
+  payment_method: PaymentMethod;
+  payment_status: PaymentStatus;
+  total_amount: number;
+  currency: 'INR';
+  customer_note: string | null;
+  item_count?: number;
+  file_count?: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PublicOrderTracking {
+  order_number: string;
+  order_status: OrderStatus;
+  payment_method: PaymentMethod;
+  payment_status: PaymentStatus;
+  total_amount: number;
+  currency: 'INR';
+  customer_note: string | null;
+  created_at: string;
+  updated_at: string;
+  shop: {
+    shop_name: string;
+    address: string;
+    city: string;
+    contact_number: string;
+  };
+  items: Array<{
+    id: string;
+    original_filename: string;
+    service_type: ServiceType;
+    paper_size: PaperSize;
+    print_mode: PrintMode;
+    sidedness: Sidedness;
+    orientation: Orientation;
+    copies: number;
+    page_selection: string;
+    selected_page_count: number;
+    billable_quantity: number;
+    unit_price: number;
+    pricing_unit: PricingUnit;
+    line_total: number;
+  }>;
+}
+
+export interface CreatedOrderResponse {
+  order_number: string;
+  order_status: OrderStatus;
+  payment_method: PaymentMethod;
+  payment_status: PaymentStatus;
+  total_amount: number;
+  currency: 'INR';
+  tracking_token: string;
+  tracking_url: string;
 }
