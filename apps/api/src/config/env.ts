@@ -10,6 +10,10 @@ const envSchema = z.object({
   SUPABASE_URL: z.string().url('SUPABASE_URL must be a valid URL'),
   SUPABASE_ANON_KEY: z.string().min(1, 'SUPABASE_ANON_KEY is required'),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1, 'SUPABASE_SERVICE_ROLE_KEY is required'),
+  REDIS_URL: z.string().optional(),
+  RATE_LIMIT_MAX: z.coerce.number().int().min(10).default(120),
+  RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).default(60000),
+  PAYMENT_ENCRYPTION_KEY: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -19,6 +23,14 @@ if (!parsed.success) {
     .map((issue) => `  - ${issue.path.join('.')}: ${issue.message}`)
     .join('\n');
   console.error(`Invalid environment configuration:\n${formatted}`);
+  process.exit(1);
+}
+
+if (
+  parsed.data.NODE_ENV === 'production' &&
+  (!parsed.data.PAYMENT_ENCRYPTION_KEY || parsed.data.PAYMENT_ENCRYPTION_KEY.length < 32)
+) {
+  console.error('PAYMENT_ENCRYPTION_KEY (min 32 chars) is required in production');
   process.exit(1);
 }
 

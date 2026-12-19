@@ -147,6 +147,13 @@ export function LoginPage() {
                 'Sign In'
               )}
             </Button>
+
+            <p className="text-center text-xs text-muted-foreground">
+              New print shop owner?{' '}
+              <Link to="/register" className="font-medium text-primary hover:underline">
+                Register your shop
+              </Link>
+            </p>
           </form>
         </CardContent>
       </Card>

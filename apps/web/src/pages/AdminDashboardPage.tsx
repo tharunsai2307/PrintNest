@@ -1,121 +1,320 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Route, Routes } from 'react-router-dom';
-import type { AdminOverviewData } from '@quickxerox/shared';
+import { Link, Route, Routes } from 'react-router-dom';
+import type {
+  AdminApplicationListItem,
+  AdminAuditLog,
+  AdminOverviewData,
+  Shop,
+} from '@quickxerox/shared';
 import {
   AlertCircle,
+  Ban,
+  CheckCircle2,
   ClipboardCheck,
   FileText,
   LayoutDashboard,
+  Search,
   Store,
+  XCircle,
 } from 'lucide-react';
 import { apiRequest } from '@/lib/api';
+import { useRealtimeNotifications } from '@/hooks/useRealtimeNotifications';
 import { DashboardShell, type NavItem } from '@/components/layout/DashboardShell';
+import { AdminApplicationReview } from '@/components/admin/AdminApplicationReview';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 
 const adminNavItems: NavItem[] = [
   { label: 'Overview', to: '/admin', icon: LayoutDashboard },
-  { label: 'Shop Applications', to: '/admin/applications', icon: ClipboardCheck, badge: 'Phase 2' },
-  { label: 'Registered Shops', to: '/admin/shops', icon: Store, badge: 'Phase 2' },
-  { label: 'Audit Logs', to: '/admin/audit-logs', icon: FileText, badge: 'Phase 2' },
+  { label: 'Pending Applications', to: '/admin/applications', icon: ClipboardCheck },
+  { label: 'Approved Shops', to: '/admin/approved-shops', icon: CheckCircle2 },
+  { label: 'Rejected Applications', to: '/admin/rejected', icon: XCircle },
+  { label: 'Suspended Shops', to: '/admin/suspended', icon: Ban },
+  { label: 'Audit Logs', to: '/admin/audit-logs', icon: FileText },
 ];
 
 function AdminOverview() {
+  useRealtimeNotifications(true);
   const { data, isLoading, isError, error } = useQuery({
     queryKey: ['admin-overview'],
     queryFn: () => apiRequest<AdminOverviewData>('/admin/overview'),
   });
 
+  if (isLoading) {
+    return (
+      <Card>
+        <CardContent className="flex items-center gap-3 py-10 text-sm text-muted-foreground">
+          <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          Loading platform overview...
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (isError) {
+    return (
+      <Card className="border-red-200">
+        <CardContent className="flex items-center gap-3 py-8 text-sm text-red-700">
+          <AlertCircle className="h-5 w-5 shrink-0" />
+          <span>{error instanceof Error ? error.message : 'Unable to load overview.'}</span>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const metrics = [
+    { label: 'Pending Review', value: data?.pendingApplications ?? 0 },
+    { label: 'Changes Requested', value: data?.changesRequestedApplications ?? 0 },
+    { label: 'Approved Shops (Awaiting Activation)', value: data?.approvedShops ?? 0 },
+    { label: 'Active Shops', value: data?.activeShops ?? 0 },
+    { label: 'Rejected Applications', value: data?.rejectedApplications ?? 0 },
+    { label: 'Suspended Shops', value: data?.suspendedShops ?? 0 },
+  ];
+
   return (
     <div className="space-y-6">
       <div>
         <h2 className="text-xl font-semibold tracking-tight text-foreground">
-          Platform Administration
+          Platform Overview
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Governance, shop onboarding review, and platform access control.
+          Live shop onboarding and verification metrics across QuickXerox.
         </p>
       </div>
 
-      {isLoading ? (
-        <Card>
-          <CardContent className="flex items-center gap-3 py-10 text-sm text-muted-foreground">
-            <div className="h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-            Loading platform overview...
-          </CardContent>
-        </Card>
-      ) : isError ? (
-        <Card className="border-red-200">
-          <CardContent className="flex items-center gap-3 py-8 text-sm text-red-700">
-            <AlertCircle className="h-5 w-5 shrink-0" />
-            <span>
-              {error instanceof Error ? error.message : 'Unable to load platform overview.'}
-            </span>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Card>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {metrics.map((m) => (
+          <Card key={m.label}>
             <CardHeader className="pb-2">
-              <CardDescription>Registered Shops</CardDescription>
-              <CardTitle className="text-2xl">{data?.totalShops ?? 0}</CardTitle>
+              <CardDescription>{m.label}</CardDescription>
+              <CardTitle className="text-2xl">{m.value}</CardTitle>
             </CardHeader>
-            <CardContent className="text-xs text-muted-foreground">
-              Total shop records in database
-            </CardContent>
           </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardDescription>Pending Applications</CardDescription>
-              <CardTitle className="text-2xl">{data?.pendingApplications ?? 0}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-xs text-muted-foreground">
-              Awaiting administrator review
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardDescription>Active Shop Owners</CardDescription>
-              <CardTitle className="text-2xl">{data?.activeOwners ?? 0}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-xs text-muted-foreground">
-              Provisioned owner accounts
-            </CardContent>
-          </Card>
-        </div>
-      )}
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Phase 1 Governance Foundation</CardTitle>
-          <CardDescription>
-            Admin routes and API endpoints are isolated behind PLATFORM_ADMIN role verification.
-            Application review and shop approval workflows will be implemented in Phase 2.
-          </CardDescription>
-        </CardHeader>
-      </Card>
+        ))}
+      </div>
     </div>
   );
 }
 
-function AdminModulePlaceholder({
-  title,
-  description,
-}: {
-  title: string;
-  description: string;
-}) {
+function AdminApplicationsList({ defaultStatus = 'ALL' }: { defaultStatus?: string }) {
+  const [statusFilter, setStatusFilter] = useState(defaultStatus);
+  const [search, setSearch] = useState('');
+
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey: ['admin-applications', statusFilter, search],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (statusFilter !== 'ALL') params.set('status', statusFilter);
+      if (search.trim()) params.set('search', search.trim());
+      const qs = params.toString();
+      return apiRequest<{ applications: AdminApplicationListItem[] }>(
+        `/admin/applications${qs ? `?${qs}` : ''}`
+      );
+    },
+  });
+
+  const apps = data?.applications ?? [];
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-3">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">{title}</h2>
-        <Badge variant="secondary">Planned for Phase 2</Badge>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="relative min-w-[240px] flex-1">
+          <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+          <Input
+            className="pl-9"
+            placeholder="Search by shop name, reference, city, or owner email..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+        <select
+          className="h-10 rounded-md border bg-card px-3 text-sm"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+        >
+          <option value="ALL">All Statuses</option>
+          <option value="PENDING_REVIEW">Pending Review</option>
+          <option value="CHANGES_REQUESTED">Changes Requested</option>
+          <option value="APPROVED">Approved</option>
+          <option value="REJECTED">Rejected</option>
+          <option value="DRAFT">Draft</option>
+        </select>
       </div>
-      <Card>
-        <CardContent className="py-10 text-sm text-muted-foreground">{description}</CardContent>
-      </Card>
+
+      {isLoading ? (
+        <Card>
+          <CardContent className="py-10 text-sm text-muted-foreground">
+            Loading applications...
+          </CardContent>
+        </Card>
+      ) : isError ? (
+        <Card className="border-red-200">
+          <CardContent className="py-8 text-sm text-red-700">
+            {error instanceof Error ? error.message : 'Unable to load applications.'}
+          </CardContent>
+        </Card>
+      ) : apps.length === 0 ? (
+        <Card>
+          <CardContent className="py-10 text-center text-sm text-muted-foreground">
+            No matching shop applications found.
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b bg-muted/40 text-xs uppercase text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-3">Reference</th>
+                  <th className="px-4 py-3">Shop</th>
+                  <th className="px-4 py-3">Owner</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {apps.map((item) => (
+                  <tr key={item.id} className="hover:bg-muted/20">
+                    <td className="px-4 py-3 font-mono text-xs">{item.reference_number}</td>
+                    <td className="px-4 py-3">
+                      <p className="font-medium text-foreground">{item.shop_name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {item.city}, {item.state}
+                      </p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <p>{item.owner_name}</p>
+                      <p className="text-xs text-muted-foreground">{item.owner_email}</p>
+                    </td>
+                    <td className="px-4 py-3">
+                      <Badge
+                        variant={
+                          item.application_status === 'APPROVED'
+                            ? 'success'
+                            : item.application_status === 'REJECTED'
+                              ? 'destructive'
+                              : 'warning'
+                        }
+                      >
+                        {item.application_status}
+                      </Badge>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <Link to={`/admin/applications/${item.id}`}>
+                        <Button size="sm" variant="outline">
+                          Review
+                        </Button>
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+function AdminShopsByStatus({ status, title }: { status: string; title: string }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['admin-shops', status],
+    queryFn: () => apiRequest<{ shops: Shop[] }>(`/admin/shops?status=${status}`),
+  });
+
+  const shops = data?.shops ?? [];
+
+  return (
+    <div className="space-y-4">
+      <h2 className="text-xl font-semibold tracking-tight text-foreground">{title}</h2>
+      {isLoading ? (
+        <Card>
+          <CardContent className="py-10 text-sm text-muted-foreground">Loading shops...</CardContent>
+        </Card>
+      ) : shops.length === 0 ? (
+        <Card>
+          <CardContent className="py-10 text-center text-sm text-muted-foreground">
+            <Store className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />
+            No shops with status {status}.
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2">
+          {shops.map((s) => (
+            <Card key={s.id}>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-base">{s.shop_name}</CardTitle>
+                  <Badge variant={s.shop_status === 'APPROVED' ? 'success' : 'destructive'}>
+                    {s.shop_status}
+                  </Badge>
+                </div>
+                <CardDescription>
+                  {s.city}, {s.state} - {s.pincode}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                Accepting orders: {s.is_accepting_orders ? 'Yes' : 'No (Awaiting Activation)'}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AdminAuditLogsView() {
+  const { data, isLoading } = useQuery({
+    queryKey: ['admin-audit-logs'],
+    queryFn: () => apiRequest<{ logs: AdminAuditLog[] }>('/admin/audit-logs'),
+  });
+
+  const logs = data?.logs ?? [];
+
+  return (
+    <div className="space-y-4">
+      <h2 className="text-xl font-semibold tracking-tight text-foreground">
+        Administrator Audit Logs
+      </h2>
+      {isLoading ? (
+        <Card>
+          <CardContent className="py-10 text-sm text-muted-foreground">
+            Loading audit logs...
+          </CardContent>
+        </Card>
+      ) : logs.length === 0 ? (
+        <Card>
+          <CardContent className="py-10 text-center text-sm text-muted-foreground">
+            No administrative actions recorded yet.
+          </CardContent>
+        </Card>
+      ) : (
+        <Card>
+          <div className="divide-y">
+            {logs.map((log) => (
+              <div key={log.id} className="flex items-start justify-between gap-4 px-4 py-3 text-sm">
+                <div>
+                  <p className="font-medium text-foreground">{log.action}</p>
+                  <p className="text-xs text-muted-foreground">
+                    Target: {log.target_type} {log.target_id ?? ''}
+                  </p>
+                  {log.remarks ? (
+                    <p className="mt-0.5 text-xs text-muted-foreground">{log.remarks}</p>
+                  ) : null}
+                </div>
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {new Date(log.created_at).toLocaleString()}
+                </span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }
@@ -131,31 +330,22 @@ export function AdminDashboardPage() {
         <Route index element={<AdminOverview />} />
         <Route
           path="applications"
-          element={
-            <AdminModulePlaceholder
-              title="Shop Applications"
-              description="Review, approve, or reject submitted shop onboarding applications in Phase 2."
-            />
-          }
+          element={<AdminApplicationsList defaultStatus="PENDING_REVIEW" />}
+        />
+        <Route path="applications/:id" element={<AdminApplicationReview />} />
+        <Route
+          path="approved-shops"
+          element={<AdminShopsByStatus status="APPROVED" title="Approved Shops (Awaiting Activation)" />}
         />
         <Route
-          path="shops"
-          element={
-            <AdminModulePlaceholder
-              title="Registered Shops"
-              description="Directory of all registered print shops, status controls, and tenant oversight in Phase 2."
-            />
-          }
+          path="rejected"
+          element={<AdminApplicationsList defaultStatus="REJECTED" />}
         />
         <Route
-          path="audit-logs"
-          element={
-            <AdminModulePlaceholder
-              title="Admin Audit Logs"
-              description="Immutable log of administrative approvals, rejections, and account actions in Phase 2."
-            />
-          }
+          path="suspended"
+          element={<AdminShopsByStatus status="SUSPENDED" title="Suspended Shops" />}
         />
+        <Route path="audit-logs" element={<AdminAuditLogsView />} />
       </Routes>
     </DashboardShell>
   );

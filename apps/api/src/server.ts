@@ -1,7 +1,13 @@
 import { env } from './config/env';
+import { initRedis } from './lib/redis';
 import { buildApp } from './app';
 
 async function start(): Promise<void> {
+  await initRedis({
+    info: (msg) => console.info(msg),
+    warn: (msg) => console.warn(msg),
+  });
+
   const app = await buildApp();
 
   try {

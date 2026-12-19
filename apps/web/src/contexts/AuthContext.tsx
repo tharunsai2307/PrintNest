@@ -1,8 +1,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import type { AuthMeData, Profile, UserRole } from '@quickxerox/shared';
+import type { AuthMeData, Profile, RegisterOwnerInput, UserRole } from '@quickxerox/shared';
 import { apiRequest, ApiClientError } from '@/lib/api';
 import { supabase } from '@/lib/supabase';
 import { isWebEnvConfigured } from '@/lib/env';
+
+interface RegisterResult {
+  requiresEmailVerification: boolean;
+}
 
 interface AuthContextValue {
   user: AuthMeData['user'] | null;
@@ -13,6 +17,7 @@ interface AuthContextValue {
   sessionExpired: boolean;
   authError: string | null;
   signIn: (email: string, password: string) => Promise<UserRole>;
+  registerOwner: (input: RegisterOwnerInput) => Promise<RegisterResult>;
   signOut: () => Promise<void>;
   clearSessionNotice: () => void;
 }
@@ -121,6 +126,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [loadBackendProfile]
   );
 
+  const registerOwner = useCallback(
+    async (input: RegisterOwnerInput): Promise<RegisterResult> => {
+      if (!supabase) {
+        throw new Error('Authentication is not configured. Check your environment variables.');
+      }
+      setAuthError(null);
+
+      // Role is never accepted from client; DB trigger assigns SHOP_OWNER
+      const { data, error } = await supabase.auth.signUp({
+        email: input.email,
+        password: input.password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/login`,
+          data: {
+            full_name: input.full_name,
+            phone: input.phone,
+          },
+        },
+      });
+
+      if (error) {
+        throw new Error(error.message);
+      }
+
+      // Supabase returns an obfuscated user with empty identities if email already exists
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        throw new Error('An account with this email address already exists. Please sign in.');
+      }
+
+      if (data.session) {
+        await loadBackendProfile();
+        return { requiresEmailVerification: false };
+      }
+
+      return { requiresEmailVerification: true };
+    },
+    [loadBackendProfile]
+  );
+
   const signOut = useCallback(async () => {
     if (supabase) {
       await supabase.auth.signOut();
@@ -147,6 +191,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         sessionExpired,
         authError,
         signIn,
+        registerOwner,
         signOut,
         clearSessionNotice,
       }}

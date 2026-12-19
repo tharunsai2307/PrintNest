@@ -6,22 +6,30 @@ export type AccountStatus = (typeof ACCOUNT_STATUSES)[number];
 
 export const SHOP_STATUSES = [
   'DRAFT',
-  'PENDING_REVIEW',
+  'PENDING_APPROVAL',
   'APPROVED',
+  'ACTIVE',
   'REJECTED',
   'SUSPENDED',
 ] as const;
 export type ShopStatus = (typeof SHOP_STATUSES)[number];
 
 export const APPLICATION_STATUSES = [
-  'PENDING',
-  'UNDER_REVIEW',
+  'DRAFT',
+  'PENDING_REVIEW',
+  'CHANGES_REQUESTED',
   'APPROVED',
   'REJECTED',
 ] as const;
 export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 
-export const SERVICE_TYPES = ['PRINTING', 'PHOTOCOPY', 'LAMINATION', 'BINDING'] as const;
+export const SERVICE_TYPES = [
+  'PRINTING',
+  'PHOTOCOPY',
+  'LAMINATION',
+  'BINDING',
+  'OTHER',
+] as const;
 export type ServiceType = (typeof SERVICE_TYPES)[number];
 
 export const PAPER_SIZES = ['A4', 'A3', 'LETTER', 'LEGAL'] as const;
@@ -33,18 +41,46 @@ export type PrintMode = (typeof PRINT_MODES)[number];
 export const SIDEDNESS_OPTIONS = ['SINGLE_SIDED', 'DOUBLE_SIDED'] as const;
 export type Sidedness = (typeof SIDEDNESS_OPTIONS)[number];
 
+export const PRICING_UNITS = ['PER_PAGE', 'PER_DOCUMENT', 'PER_SHEET'] as const;
+export type PricingUnit = (typeof PRICING_UNITS)[number];
+
+export const DOCUMENT_TYPES = [
+  'BUSINESS_LICENSE',
+  'OWNER_ID_PROOF',
+  'SHOP_PHOTO',
+  'TAX_CERTIFICATE',
+  'UPI_QR_IMAGE',
+  'OTHER',
+] as const;
+export type DocumentType = (typeof DOCUMENT_TYPES)[number];
+
+export const REVIEW_ACTIONS = [
+  'SUBMITTED',
+  'RESUBMITTED',
+  'APPROVED',
+  'CHANGES_REQUESTED',
+  'REJECTED',
+] as const;
+export type ReviewAction = (typeof REVIEW_ACTIONS)[number];
+
+export const DAYS_OF_WEEK = [
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday',
+] as const;
+export type DayOfWeek = (typeof DAYS_OF_WEEK)[number];
+
 export interface DayHours {
   open: string;
   close: string;
   closed: boolean;
 }
 
-export type OpeningHours = Partial<
-  Record<
-    'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday',
-    DayHours
-  >
->;
+export type OpeningHours = Partial<Record<DayOfWeek, DayHours>>;
 
 export interface Profile {
   id: string;
@@ -74,6 +110,8 @@ export interface Shop {
   opening_hours: OpeningHours;
   shop_status: ShopStatus;
   is_accepting_orders: boolean;
+  approved_at?: string | null;
+  activated_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -81,13 +119,75 @@ export interface Shop {
 export interface ShopApplication {
   id: string;
   shop_id: string;
+  reference_number: string;
   application_status: ApplicationStatus;
-  submitted_at: string;
+  submitted_at: string | null;
   reviewed_at: string | null;
   reviewed_by: string | null;
   admin_remarks: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface ShopPricing {
+  id: string;
+  shop_id: string;
+  service_type: ServiceType;
+  paper_size: PaperSize;
+  print_mode: PrintMode;
+  sidedness: Sidedness;
+  price_per_page: number;
+  pricing_unit: PricingUnit;
+  currency: 'INR';
+  custom_label: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ShopPaymentProfileSummary {
+  id: string;
+  shop_id: string;
+  upi_id: string;
+  payee_name: string;
+  upi_qr_document_id: string | null;
+  account_holder_name: string;
+  bank_name: string;
+  account_number_last4: string;
+  ifsc_code: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ShopPaymentProfileRestricted extends ShopPaymentProfileSummary {
+  account_number: string;
+}
+
+export interface ShopDocument {
+  id: string;
+  shop_id: string;
+  application_id: string;
+  owner_id: string;
+  document_type: DocumentType;
+  file_name: string;
+  mime_type: string;
+  file_size_bytes: number;
+  created_at: string;
+  updated_at: string;
+  signed_url?: string;
+}
+
+export interface ApplicationReviewHistoryItem {
+  id: string;
+  application_id: string;
+  shop_id: string;
+  reviewer_id: string;
+  reviewer_name?: string;
+  action: ReviewAction;
+  from_status: ApplicationStatus | null;
+  to_status: ApplicationStatus;
+  remarks: string | null;
+  created_at: string;
 }
 
 export interface AdminAuditLog {
@@ -100,17 +200,37 @@ export interface AdminAuditLog {
   created_at: string;
 }
 
-export interface ShopPricing {
+export interface ApplicationCompletion {
+  percentage: number;
+  missingFields: string[];
+  isReadyToSubmit: boolean;
+}
+
+export interface ShopApplicationDetail {
+  application: ShopApplication;
+  shop: Shop;
+  owner: Pick<Profile, 'id' | 'full_name' | 'email' | 'phone' | 'account_status'>;
+  pricing: ShopPricing[];
+  paymentProfile: ShopPaymentProfileSummary | null;
+  documents: ShopDocument[];
+  history: ApplicationReviewHistoryItem[];
+  completion: ApplicationCompletion;
+}
+
+export interface AdminApplicationListItem {
   id: string;
+  reference_number: string;
+  application_status: ApplicationStatus;
+  submitted_at: string | null;
+  reviewed_at: string | null;
+  admin_remarks: string | null;
   shop_id: string;
-  service_type: ServiceType;
-  paper_size: PaperSize;
-  print_mode: PrintMode;
-  sidedness: Sidedness;
-  price_per_page: number;
-  is_active: boolean;
-  created_at: string;
-  updated_at: string;
+  shop_name: string;
+  shop_status: ShopStatus;
+  city: string;
+  state: string;
+  owner_name: string;
+  owner_email: string;
 }
 
 export interface ApiSuccessResponse<T> {
@@ -136,6 +256,7 @@ export interface HealthStatus {
   version: string;
   environment: string;
   timestamp: string;
+  redis?: 'connected' | 'disabled';
 }
 
 export interface AuthMeData {
@@ -147,7 +268,11 @@ export interface AuthMeData {
 }
 
 export interface AdminOverviewData {
-  totalShops: number;
   pendingApplications: number;
+  changesRequestedApplications: number;
+  approvedShops: number;
+  activeShops: number;
+  rejectedApplications: number;
+  suspendedShops: number;
   activeOwners: number;
 }

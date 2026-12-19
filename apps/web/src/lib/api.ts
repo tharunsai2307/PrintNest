@@ -13,15 +13,8 @@ export class ApiClientError extends Error {
   }
 }
 
-export async function apiRequest<T>(
-  path: string,
-  options: RequestInit = {}
-): Promise<T> {
-  const headers = new Headers(options.headers);
-  if (!headers.has('Content-Type') && options.body) {
-    headers.set('Content-Type', 'application/json');
-  }
-
+async function getAuthHeaders(extra?: HeadersInit): Promise<Headers> {
+  const headers = new Headers(extra);
   if (supabase) {
     const {
       data: { session },
@@ -29,6 +22,17 @@ export async function apiRequest<T>(
     if (session?.access_token) {
       headers.set('Authorization', `Bearer ${session.access_token}`);
     }
+  }
+  return headers;
+}
+
+export async function apiRequest<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const headers = await getAuthHeaders(options.headers);
+  if (!headers.has('Content-Type') && options.body) {
+    headers.set('Content-Type', 'application/json');
   }
 
   const url = `${webEnv.VITE_API_BASE_URL.replace(/\/$/, '')}${path}`;
@@ -43,6 +47,26 @@ export async function apiRequest<T>(
     const err = !payload.success
       ? payload.error
       : { code: 'REQUEST_FAILED', message: 'Request failed' };
+    throw new ApiClientError(response.status, err.code, err.message);
+  }
+
+  return payload.data;
+}
+
+export async function apiUpload<T>(path: string, formData: FormData): Promise<T> {
+  const headers = await getAuthHeaders();
+  const url = `${webEnv.VITE_API_BASE_URL.replace(/\/$/, '')}${path}`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers,
+    body: formData,
+  });
+
+  const payload = (await response.json()) as ApiResponse<T>;
+  if (!response.ok || !payload.success) {
+    const err = !payload.success
+      ? payload.error
+      : { code: 'UPLOAD_FAILED', message: 'File upload failed' };
     throw new ApiClientError(response.status, err.code, err.message);
   }
 

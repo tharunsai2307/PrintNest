@@ -129,17 +129,19 @@ export function LandingPage() {
                 clutter while keeping complete control over your pricing and workflow.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-4">
-                <Link to={isAuthenticated ? dashboardPath : '/login'}>
+                <Link to={isAuthenticated ? dashboardPath : '/register'}>
                   <Button size="lg">
-                    {isAuthenticated ? 'Open Dashboard' : 'Sign In to Shop Portal'}
+                    {isAuthenticated ? 'Open Dashboard' : 'Register Your Shop'}
                     <ArrowRight className="h-4 w-4" />
                   </Button>
                 </Link>
-                <a href="#how-it-works">
-                  <Button variant="outline" size="lg">
-                    See How It Works
-                  </Button>
-                </a>
+                {!isAuthenticated ? (
+                  <Link to="/login">
+                    <Button variant="outline" size="lg">
+                      Owner Sign In
+                    </Button>
+                  </Link>
+                ) : null}
               </div>
             </div>
           </div>

@@ -2,7 +2,7 @@
 
 **QuickXerox** is a multi-tenant SaaS platform that connects independent Xerox and printing shops with walk-in customers through shop-specific QR codes—without requiring customer accounts or app installations.
 
-> **Current Status:** Phase 1 — Foundation, Architecture & Initial UI.
+> **Current Status:** Phase 2 — Shop Onboarding & Admin Verification.
 
 ## Architecture Overview
 
@@ -63,6 +63,8 @@ PrintNest/
 
    1. `supabase/migrations/0001_initial_schema.sql`
    2. `supabase/migrations/0002_rls_policies.sql`
+   3. `supabase/migrations/0003_phase2_onboarding.sql`
+   4. `supabase/migrations/0004_phase2_rls_and_storage.sql`
 
 4. **Bootstrap the first Platform Administrator (optional, server-side only):**
 
@@ -91,9 +93,10 @@ npm run typecheck
 npm run build
 ```
 
-## Implemented Scope (Phase 1)
+## Implemented Scope (Phase 2)
 
-- **Database:** `profiles`, `shops`, `shop_applications`, `admin_audit_logs`, `shop_pricing`, and RLS policies.
-- **API (`/api/v1`):** `GET /health`, `GET /auth/me`, `GET /shops/me`, `GET /admin/overview`.
-- **Frontend:** Public landing page (`/`), Sign-in (`/login`), Forgot password (`/forgot-password`), protected Shop Owner shell (`/owner/*`), and protected Platform Admin shell (`/admin/*`).
-- **Deferred to later phases:** Shop registration & approval workflows, pricing CRUD, customer QR ordering, document uploads, payments, and desktop printing agent.
+- **Database:** `profiles`, `shops`, `shop_applications`, `shop_pricing`, `shop_payment_profiles` (encrypted bank accounts), `shop_documents`, `application_review_history`, `admin_audit_logs`, private `shop-verification-docs` bucket, and RLS policies.
+- **API (`/api/v1`):** Auth/health endpoints, full Owner application lifecycle (`/owner/applications/*`), Admin verification console (`/admin/applications/*`, `/admin/shops`, `/admin/audit-logs`), Redis caching & rate limiting, and authenticated WebSocket notifications (`/api/v1/ws`).
+- **Infrastructure:** Dockerfiles, `docker-compose.yml` (Redis + API + Web), and Kubernetes manifests in [infra/k8s/quickxerox.yaml](infra/k8s/quickxerox.yaml).
+- **Frontend:** Public landing page (`/`), Owner registration (`/register`), Sign-in (`/login`), Forgot password (`/forgot-password`), multi-step Shop Owner application wizard (`/owner`), and Platform Admin verification console (`/admin/*`).
+- **Deferred to Phase 3+:** Shop activation, QR generation, customer ordering, customer document uploads, payment gateway/cash confirmation, print queue, and desktop printing agent.

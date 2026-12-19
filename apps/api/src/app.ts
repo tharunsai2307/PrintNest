@@ -1,11 +1,18 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
+import multipart from '@fastify/multipart';
+import rateLimit from '@fastify/rate-limit';
+import websocket from '@fastify/websocket';
 import { env } from './config/env';
+import { getRedisClient } from './lib/redis';
 import { registerErrorHandler } from './plugins/error-handler';
 import { healthRoutes } from './routes/health';
 import { authRoutes } from './routes/auth';
 import { shopRoutes } from './routes/shops';
 import { adminRoutes } from './routes/admin';
+import { ownerApplicationRoutes } from './routes/owner-applications';
+import { adminApplicationRoutes } from './routes/admin-applications';
+import { wsRoutes } from './routes/ws';
 
 export async function buildApp() {
   const app = Fastify({
@@ -17,6 +24,10 @@ export async function buildApp() {
           'req.headers.cookie',
           '*.password',
           '*.serviceRoleKey',
+          '*.account_number',
+          '*.account_number_encrypted',
+          '*.ifsc_code',
+          '*.upi_id',
         ],
         censor: '[REDACTED]',
       },
@@ -34,6 +45,22 @@ export async function buildApp() {
     allowedHeaders: ['Content-Type', 'Authorization'],
   });
 
+  const redis = getRedisClient();
+  await app.register(rateLimit, {
+    max: env.RATE_LIMIT_MAX,
+    timeWindow: env.RATE_LIMIT_WINDOW_MS,
+    ...(redis ? { redis } : {}),
+  });
+
+  await app.register(multipart, {
+    limits: {
+      fileSize: 10 * 1024 * 1024, // 10 MB
+      files: 1,
+    },
+  });
+
+  await app.register(websocket);
+
   registerErrorHandler(app);
 
   await app.register(
@@ -42,6 +69,9 @@ export async function buildApp() {
       await v1.register(authRoutes);
       await v1.register(shopRoutes);
       await v1.register(adminRoutes);
+      await v1.register(ownerApplicationRoutes);
+      await v1.register(adminApplicationRoutes);
+      await v1.register(wsRoutes);
     },
     { prefix: '/api/v1' }
   );
