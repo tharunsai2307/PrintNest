@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AlertCircle, Loader2, Printer } from 'lucide-react';
+import { AlertCircle, Loader2, Printer, Shield, Store } from 'lucide-react';
 import { signInSchema } from '@quickxerox/shared';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -57,6 +57,39 @@ export function LoginPage() {
   }
 
   const displayError = submitError || (sessionExpired ? authError : null);
+  const showDemoLogin =
+    import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO_LOGIN === 'true';
+
+  async function handleDemoLogin(demoRole: 'SHOP_OWNER' | 'PLATFORM_ADMIN') {
+    const demoEmail =
+      demoRole === 'SHOP_OWNER'
+        ? import.meta.env.VITE_DEMO_OWNER_EMAIL || 'owner@quickxerox.local'
+        : import.meta.env.VITE_DEMO_ADMIN_EMAIL || 'admin@quickxerox.local';
+    const demoPassword =
+      demoRole === 'SHOP_OWNER'
+        ? import.meta.env.VITE_DEMO_OWNER_PASSWORD || 'DemoOwner@123'
+        : import.meta.env.VITE_DEMO_ADMIN_PASSWORD || 'DemoAdmin@123456';
+
+    setEmail(demoEmail);
+    setPassword(demoPassword);
+    clearSessionNotice();
+    setSubmitError(null);
+    setFieldErrors({});
+    setIsSubmitting(true);
+
+    try {
+      const userRole = await signIn(demoEmail, demoPassword);
+      navigate(userRole === 'PLATFORM_ADMIN' ? '/admin' : '/owner', { replace: true });
+    } catch (err) {
+      setSubmitError(
+        err instanceof Error
+          ? err.message
+          : 'Demo login failed. Run "npm run seed:demo --workspace=apps/api" first.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 py-12">
@@ -155,6 +188,36 @@ export function LoginPage() {
               </Link>
             </p>
           </form>
+
+          {showDemoLogin ? (
+            <div className="mt-6 border-t pt-4">
+              <p className="mb-2.5 text-center text-xs font-medium text-muted-foreground">
+                One-Tap Demo Login (Local Dev)
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isSubmitting || !isWebEnvConfigured}
+                  onClick={() => void handleDemoLogin('SHOP_OWNER')}
+                >
+                  <Store className="h-3.5 w-3.5" />
+                  Shop Owner
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isSubmitting || !isWebEnvConfigured}
+                  onClick={() => void handleDemoLogin('PLATFORM_ADMIN')}
+                >
+                  <Shield className="h-3.5 w-3.5" />
+                  Platform Admin
+                </Button>
+              </div>
+            </div>
+          ) : null}
         </CardContent>
       </Card>
 
