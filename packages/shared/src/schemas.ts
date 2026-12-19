@@ -55,10 +55,21 @@ export const dayHoursSchema = z.object({
   closed: z.boolean(),
 });
 
-export const openingHoursSchema = z.record(
-  z.enum(DAYS_OF_WEEK),
-  dayHoursSchema
-);
+export const openingHoursSchema = z.record(z.string(), dayHoursSchema);
+
+export const shopInfoDraftSchema = z.object({
+  shop_name: z.string().trim().max(150).optional().nullable(),
+  description: z.string().trim().max(1000).optional().nullable(),
+  contact_number: z.string().trim().max(20).optional().nullable(),
+  email: z.string().trim().max(200).optional().nullable(),
+  address: z.string().trim().max(400).optional().nullable(),
+  city: z.string().trim().max(100).optional().nullable(),
+  state: z.string().trim().max(100).optional().nullable(),
+  pincode: z.string().trim().max(10).optional().nullable(),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
+  opening_hours: openingHoursSchema.optional(),
+});
 
 export const shopInfoSchema = z.object({
   shop_name: z.string().trim().min(2, 'Shop name is required').max(150),
@@ -67,7 +78,13 @@ export const shopInfoSchema = z.object({
     .string()
     .trim()
     .regex(/^(?:\+91)?[6-9]\d{9}$/, 'Enter a valid 10-digit contact number'),
-  email: z.string().trim().email('Enter a valid shop email').optional().or(z.literal('')),
+  email: z
+    .string()
+    .trim()
+    .email('Enter a valid shop email')
+    .optional()
+    .nullable()
+    .or(z.literal('')),
   address: z.string().trim().min(5, 'Full address is required').max(400),
   city: z.string().trim().min(2, 'City is required').max(100),
   state: z.string().trim().min(2, 'State is required').max(100),
@@ -118,7 +135,7 @@ export const paymentInfoSchema = z.object({
 export type PaymentInfoInput = z.infer<typeof paymentInfoSchema>;
 
 export const applicationPatchSchema = z.object({
-  shop: shopInfoSchema.partial().optional(),
+  shop: shopInfoDraftSchema.optional(),
   pricing: z.array(pricingEntrySchema).optional(),
   payment: paymentInfoSchema.partial().optional(),
 });

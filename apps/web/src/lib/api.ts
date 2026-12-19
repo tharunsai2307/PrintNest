@@ -47,7 +47,17 @@ export async function apiRequest<T>(
     const err = !payload.success
       ? payload.error
       : { code: 'REQUEST_FAILED', message: 'Request failed' };
-    throw new ApiClientError(response.status, err.code, err.message);
+    let message = err.message;
+    const details = err.details as { fieldErrors?: Record<string, string[]> } | undefined;
+    if (details?.fieldErrors) {
+      const firstField = Object.entries(details.fieldErrors).find(
+        ([, msgs]) => Array.isArray(msgs) && msgs.length > 0
+      );
+      if (firstField) {
+        message = `${err.message}: ${firstField[0]} — ${firstField[1][0]}`;
+      }
+    }
+    throw new ApiClientError(response.status, err.code, message);
   }
 
   return payload.data;
