@@ -12,7 +12,22 @@ export function OrderTrackingPage() {
 
   const trackQuery = useQuery({
     queryKey: ['public-order-track', token],
-    queryFn: () => apiRequest<PublicOrderTracking>(`/public/orders/track/${token}`),
+    queryFn: () =>
+      apiRequest<
+        PublicOrderTracking & {
+          status_history?: Array<{
+            to_status: string;
+            remarks: string | null;
+            created_at: string;
+          }>;
+          receipt?: {
+            receipt_number: string;
+            issued_at: string;
+            amount_paid: number;
+            payment_method: string;
+          } | null;
+        }
+      >(`/public/orders/track/${token}`),
     enabled: Boolean(token),
     refetchInterval: 10000,
   });
@@ -136,6 +151,38 @@ export function OrderTrackingPage() {
             ))}
           </CardContent>
         </Card>
+
+        {order.receipt ? (
+          <Card className="border-emerald-200 bg-emerald-50">
+            <CardContent className="py-4 text-xs text-emerald-900">
+              <p className="font-semibold">Payment Receipt: {order.receipt.receipt_number}</p>
+              <p className="mt-1">
+                Paid ₹{Number(order.receipt.amount_paid).toFixed(2)} ({order.receipt.payment_method})
+              </p>
+            </CardContent>
+          </Card>
+        ) : null}
+
+        {order.status_history && order.status_history.length > 0 ? (
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-base">Order Progress</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2 text-xs">
+              {order.status_history.map((h, i) => (
+                <div key={i} className="flex justify-between border-l-2 border-primary/40 pl-3 py-1">
+                  <div>
+                    <p className="font-medium text-foreground">{h.to_status}</p>
+                    {h.remarks ? <p className="text-muted-foreground">{h.remarks}</p> : null}
+                  </div>
+                  <span className="text-muted-foreground">
+                    {new Date(h.created_at).toLocaleString()}
+                  </span>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        ) : null}
       </div>
     </div>
   );

@@ -177,3 +177,63 @@ export type CreateOrderInput = z.infer<typeof createOrderSchema>;
 export const adminShopActionSchema = z.object({
   remarks: z.string().trim().max(1000).optional(),
 });
+
+// ---------------------------------------------------------------------------
+// Phase 4: Pricing, Orders, Payments & Print Agent Schemas
+// ---------------------------------------------------------------------------
+export const shopSettingsUpdateSchema = z.object({
+  minimum_order_charge: z.coerce.number().min(0).max(5000).optional(),
+  is_accepting_orders: z.boolean().optional(),
+  contact_number: z
+    .string()
+    .trim()
+    .regex(/^(?:\+91)?[6-9]\d{9}$/, 'Enter a valid 10-digit contact number')
+    .optional(),
+  opening_hours: openingHoursSchema.optional(),
+});
+
+export const orderTransitionSchema = z.object({
+  to_status: z.enum([
+    'CONFIRMED',
+    'PRINTING',
+    'SUBMITTED_TO_PRINTER',
+    'READY_FOR_PICKUP',
+    'COMPLETED',
+    'CANCELLED',
+  ]),
+  remarks: z.string().trim().max(500).optional(),
+});
+
+export const confirmOfflinePaymentSchema = z.object({
+  method: z.enum(['CASH', 'UPI_OFFLINE', 'CARD_OFFLINE']),
+  reference_number: z.string().trim().max(120).optional(),
+  notes: z.string().trim().max(500).optional(),
+});
+
+export const registerPrintAgentSchema = z.object({
+  agent_name: z.string().trim().min(2, 'Agent name is required').max(80),
+  machine_name: z.string().trim().max(120).optional(),
+});
+
+export const agentHeartbeatSchema = z.object({
+  machine_name: z.string().trim().max(120).optional(),
+  printers: z.array(z.string().trim().max(200)).max(50).default([]),
+});
+
+export const agentJobStatusSchema = z.object({
+  status: z.enum(['AGENT_RECEIVED', 'SUBMITTED_TO_SPOOLER', 'FAILED']),
+  printer_name: z.string().trim().max(200).optional(),
+  spooler_job_id: z.string().trim().max(120).optional(),
+  error_message: z.string().trim().max(500).optional(),
+});
+
+export const createOnlinePaymentSchema = z.object({
+  tracking_token: z.string().trim().min(10),
+});
+
+export const verifyOnlinePaymentSchema = z.object({
+  tracking_token: z.string().trim().min(10),
+  razorpay_order_id: z.string().trim().min(1),
+  razorpay_payment_id: z.string().trim().min(1),
+  razorpay_signature: z.string().trim().min(1),
+});

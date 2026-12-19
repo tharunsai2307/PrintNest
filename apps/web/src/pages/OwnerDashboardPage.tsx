@@ -3,8 +3,12 @@ import { Route, Routes } from 'react-router-dom';
 import type { ShopApplication, ShopApplicationDetail } from '@quickxerox/shared';
 import {
   AlertCircle,
+  CreditCard,
+  FileCheck2,
   LayoutDashboard,
+  ListOrdered,
   Loader2,
+  MonitorSmartphone,
   Plus,
   Printer,
   QrCode,
@@ -16,21 +20,31 @@ import { apiRequest } from '@/lib/api';
 import { useRealtimeNotifications } from '@/hooks/useRealtimeNotifications';
 import { DashboardShell, type NavItem } from '@/components/layout/DashboardShell';
 import { ApplicationWizard } from '@/components/owner/ApplicationWizard';
-import { OwnerQrPage } from '@/components/owner/OwnerQrPage';
+import { OwnerOverviewPage } from '@/components/owner/OwnerOverviewPage';
 import { OwnerOrdersPage } from '@/components/owner/OwnerOrdersPage';
+import { OwnerOrderDetailPage } from '@/components/owner/OwnerOrderDetailPage';
+import { OwnerPrintQueuePage } from '@/components/owner/OwnerPrintQueuePage';
+import { OwnerPaymentsPage } from '@/components/owner/OwnerPaymentsPage';
+import { OwnerPricingPage } from '@/components/owner/OwnerPricingPage';
+import { OwnerQrPage } from '@/components/owner/OwnerQrPage';
+import { OwnerPrintersPage } from '@/components/owner/OwnerPrintersPage';
+import { OwnerSettingsPage } from '@/components/owner/OwnerSettingsPage';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Badge } from '@/components/ui/badge';
 
 const ownerNavItems: NavItem[] = [
-  { label: 'Shop Application', to: '/owner', icon: LayoutDashboard },
-  { label: 'Customer Orders', to: '/owner/orders', icon: Printer },
-  { label: 'Counter QR Code', to: '/owner/qr', icon: QrCode },
-  { label: 'Pricing Matrix', to: '/owner/pricing', icon: SlidersHorizontal, badge: 'Phase 4' },
-  { label: 'Shop Settings', to: '/owner/settings', icon: Settings, badge: 'Phase 4' },
+  { label: 'Overview', to: '/owner', icon: LayoutDashboard },
+  { label: 'Orders', to: '/owner/orders', icon: ListOrdered },
+  { label: 'Print Queue', to: '/owner/print-queue', icon: Printer },
+  { label: 'Payments', to: '/owner/payments', icon: CreditCard },
+  { label: 'Pricing & Services', to: '/owner/pricing', icon: SlidersHorizontal },
+  { label: 'QR Management', to: '/owner/qr', icon: QrCode },
+  { label: 'Printer Management', to: '/owner/printers', icon: MonitorSmartphone },
+  { label: 'Shop Settings', to: '/owner/settings', icon: Settings },
+  { label: 'Shop Application', to: '/owner/application', icon: FileCheck2 },
 ];
 
-function OwnerOverview() {
+function OwnerApplicationView() {
   useRealtimeNotifications(true);
   const queryClient = useQueryClient();
 
@@ -117,26 +131,6 @@ function OwnerOverview() {
   return <ApplicationWizard detail={detailQuery.data} />;
 }
 
-function OwnerModulePlaceholder({
-  title,
-  description,
-}: {
-  title: string;
-  description: string;
-}) {
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-3">
-        <h2 className="text-xl font-semibold tracking-tight text-foreground">{title}</h2>
-        <Badge variant="secondary">Planned for Phase 3</Badge>
-      </div>
-      <Card>
-        <CardContent className="py-10 text-sm text-muted-foreground">{description}</CardContent>
-      </Card>
-    </div>
-  );
-}
-
 export function OwnerDashboardPage() {
   return (
     <DashboardShell
@@ -145,27 +139,16 @@ export function OwnerDashboardPage() {
       navItems={ownerNavItems}
     >
       <Routes>
-        <Route index element={<OwnerOverview />} />
+        <Route index element={<OwnerOverviewPage />} />
         <Route path="orders" element={<OwnerOrdersPage />} />
+        <Route path="orders/:id" element={<OwnerOrderDetailPage />} />
+        <Route path="print-queue" element={<OwnerPrintQueuePage />} />
+        <Route path="payments" element={<OwnerPaymentsPage />} />
+        <Route path="pricing" element={<OwnerPricingPage />} />
         <Route path="qr" element={<OwnerQrPage />} />
-        <Route
-          path="pricing"
-          element={
-            <OwnerModulePlaceholder
-              title="Ongoing Pricing Management"
-              description="Ongoing post-activation pricing management will be enabled in Phase 4. Initial pricing is configured inside your Shop Application."
-            />
-          }
-        />
-        <Route
-          path="settings"
-          element={
-            <OwnerModulePlaceholder
-              title="Operational Settings"
-              description="Shop operational controls will be expanded in Phase 4."
-            />
-          }
-        />
+        <Route path="printers" element={<OwnerPrintersPage />} />
+        <Route path="settings" element={<OwnerSettingsPage />} />
+        <Route path="application" element={<OwnerApplicationView />} />
       </Routes>
     </DashboardShell>
   );

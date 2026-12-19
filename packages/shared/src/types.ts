@@ -453,3 +453,128 @@ export interface CreatedOrderResponse {
   tracking_token: string;
   tracking_url: string;
 }
+
+// ---------------------------------------------------------------------------
+// Phase 4: Shop Operations, Print Agents, Payments & Receipts
+// ---------------------------------------------------------------------------
+export const PRINT_JOB_STATUSES = [
+  'CREATED',
+  'DISPATCHED',
+  'AGENT_RECEIVED',
+  'SUBMITTED_TO_SPOOLER',
+  'FAILED',
+  'COMPLETED',
+] as const;
+export type PrintJobStatus = (typeof PRINT_JOB_STATUSES)[number];
+
+export interface OwnerOverviewData {
+  ordersToday: number;
+  awaitingPayment: number;
+  waitingToPrint: number;
+  currentlyPrinting: number;
+  readyForPickup: number;
+  completedOrders: number;
+  collectedTodayInr: number;
+  pendingPaymentInr: number;
+  printerOnlineCount: number;
+  printerTotalCount: number;
+}
+
+export interface OrderStatusHistoryItem {
+  id: string;
+  order_id: string;
+  actor_type: string;
+  from_status: OrderStatus | null;
+  to_status: OrderStatus;
+  remarks: string | null;
+  created_at: string;
+}
+
+export interface PrintAgent {
+  id: string;
+  shop_id: string;
+  agent_name: string;
+  machine_name: string | null;
+  credential_prefix: string;
+  is_active: boolean;
+  is_online: boolean;
+  printers: string[];
+  last_seen_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
+}
+
+export interface PrintJob {
+  id: string;
+  shop_id: string;
+  order_id: string;
+  order_item_id: string;
+  order_file_id: string;
+  agent_id: string | null;
+  job_status: PrintJobStatus;
+  attempt_number: number;
+  printer_name: string | null;
+  spooler_job_id: string | null;
+  error_message: string | null;
+  dispatched_at: string | null;
+  received_at: string | null;
+  submitted_at: string | null;
+  created_at: string;
+}
+
+export interface PaymentRecord {
+  id: string;
+  shop_id: string;
+  order_id: string;
+  order_number?: string;
+  provider: 'OFFLINE' | 'RAZORPAY';
+  method: 'CASH' | 'UPI_OFFLINE' | 'CARD_OFFLINE' | 'ONLINE_PAYMENT';
+  amount: number;
+  currency: 'INR';
+  status: PaymentStatus;
+  provider_order_id: string | null;
+  provider_payment_id: string | null;
+  reference_number: string | null;
+  confirmed_by: string | null;
+  confirmed_at: string | null;
+  notes: string | null;
+  created_at: string;
+}
+
+export interface ReceiptRecord {
+  id: string;
+  receipt_number: string;
+  shop_id: string;
+  order_id: string;
+  payment_id: string;
+  amount_paid: number;
+  currency: 'INR';
+  payment_method: string;
+  payment_reference: string;
+  issued_at: string;
+  order_number?: string;
+  shop_name?: string;
+  shop_address?: string;
+  shop_city?: string;
+  shop_contact?: string;
+}
+
+export interface OrderDetailResponse {
+  order: OrderSummary & {
+    subtotal_amount: number;
+    minimum_order_charge: number;
+  };
+  items: PublicOrderTracking['items'];
+  files: Array<{
+    id: string;
+    original_filename: string;
+    mime_type: string;
+    file_size_bytes: number;
+    page_count: number;
+    file_status: OrderFileStatus;
+  }>;
+  statusHistory: OrderStatusHistoryItem[];
+  printJobs: PrintJob[];
+  payments: PaymentRecord[];
+  receipt: ReceiptRecord | null;
+}

@@ -17,6 +17,9 @@ const envSchema = z.object({
   PUBLIC_APP_URL: z.string().url().default('http://localhost:5173'),
   MAX_CUSTOMER_FILE_BYTES: z.coerce.number().int().min(1048576).default(26214400),
   MAX_FILES_PER_ORDER: z.coerce.number().int().min(1).max(50).default(10),
+  RAZORPAY_KEY_ID: z.string().optional(),
+  RAZORPAY_KEY_SECRET: z.string().optional(),
+  RAZORPAY_WEBHOOK_SECRET: z.string().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

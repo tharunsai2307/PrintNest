@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import type { OrderSummary, Shop, ShopQrCode } from '@quickxerox/shared';
+import type { Shop, ShopQrCode } from '@quickxerox/shared';
 import { env } from '../config/env';
 import { requireAuth, requireRole } from '../middleware/auth';
 import { supabaseAdmin } from '../lib/supabase';
@@ -123,44 +123,5 @@ export async function ownerQrAndOrderRoutes(app: FastifyInstance): Promise<void>
       .eq('is_active', true);
 
     return sendSuccess(reply, { deactivated: true });
-  });
-
-  // List customer orders belonging strictly to the authenticated owner's shop
-  app.get('/owner/orders', { preHandler: ownerGuard }, async (request, reply) => {
-    const shop = await getOwnerShop(request.authUser!.id);
-
-    const { data: orders, error } = await supabaseAdmin
-      .from('orders')
-      .select('*, order_items(id, order_file_id)')
-      .eq('shop_id', shop.id)
-      .order('created_at', { ascending: false })
-      .limit(100);
-
-    if (error) {
-      request.log.error({ err: error }, 'Failed to fetch owner orders');
-      throw new AppError(500, 'OWNER_ORDERS_FAILED', 'Unable to load orders');
-    }
-
-    const summaries: OrderSummary[] = (orders ?? []).map((row: Record<string, unknown>) => {
-      const items = (row.order_items as Array<{ id: string; order_file_id: string }> | undefined) ?? [];
-      const uniqueFiles = new Set(items.map((i) => i.order_file_id));
-      return {
-        id: String(row.id),
-        shop_id: String(row.shop_id),
-        order_number: String(row.order_number),
-        order_status: row.order_status as OrderSummary['order_status'],
-        payment_method: row.payment_method as OrderSummary['payment_method'],
-        payment_status: row.payment_status as OrderSummary['payment_status'],
-        total_amount: Number(row.total_amount),
-        currency: 'INR',
-        customer_note: (row.customer_note as string | null) ?? null,
-        item_count: items.length,
-        file_count: uniqueFiles.size,
-        created_at: String(row.created_at),
-        updated_at: String(row.updated_at),
-      };
-    });
-
-    return sendSuccess(reply, { orders: summaries });
   });
 }

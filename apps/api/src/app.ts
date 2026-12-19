@@ -14,6 +14,9 @@ import { ownerApplicationRoutes } from './routes/owner-applications';
 import { adminApplicationRoutes } from './routes/admin-applications';
 import { adminShopRoutes } from './routes/admin-shops';
 import { ownerQrAndOrderRoutes } from './routes/owner-qr-orders';
+import { ownerOperationRoutes } from './routes/owner-operations';
+import { paymentRoutes } from './routes/payments';
+import { printAgentRoutes } from './routes/print-agents';
 import { publicOrderingRoutes } from './routes/public-ordering';
 import { wsRoutes } from './routes/ws';
 
@@ -76,6 +79,9 @@ export async function buildApp() {
       await v1.register(adminApplicationRoutes);
       await v1.register(adminShopRoutes);
       await v1.register(ownerQrAndOrderRoutes);
+      await v1.register(ownerOperationRoutes);
+      await v1.register(paymentRoutes);
+      await v1.register(printAgentRoutes);
       await v1.register(publicOrderingRoutes);
       await v1.register(wsRoutes);
     },
