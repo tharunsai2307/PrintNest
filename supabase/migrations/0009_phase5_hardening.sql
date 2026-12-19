@@ -254,6 +254,17 @@ CREATE INDEX IF NOT EXISTS idx_order_files_cleanup_queue
 -- ---------------------------------------------------------------------------
 -- 3. Webhook Processing Status & Retry Recovery Columns
 -- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.payment_webhook_events (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  provider TEXT NOT NULL,
+  event_id TEXT NOT NULL,
+  event_type TEXT NOT NULL,
+  order_id UUID REFERENCES public.orders(id) ON DELETE SET NULL,
+  processed_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT uq_webhook_provider_event UNIQUE (provider, event_id)
+);
+
 ALTER TABLE public.payment_webhook_events
   ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'PROCESSED'
     CHECK (status IN ('PROCESSING', 'PROCESSED', 'FAILED')),
