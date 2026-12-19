@@ -1,3 +1,4 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
@@ -101,4 +102,20 @@ export async function buildApp() {
   );
 
   return app;
+}
+
+let vercelAppPromise: ReturnType<typeof buildApp> | null = null;
+
+export default async function handler(
+  req: IncomingMessage,
+  res: ServerResponse
+): Promise<void> {
+  if (!vercelAppPromise) {
+    vercelAppPromise = buildApp().then(async (app) => {
+      await app.ready();
+      return app;
+    });
+  }
+  const app = await vercelAppPromise;
+  app.server.emit('request', req, res);
 }
