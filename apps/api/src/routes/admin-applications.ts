@@ -11,6 +11,7 @@ import { sendSuccess } from '../lib/response';
 import { AppError } from '../plugins/error-handler';
 import { decryptSensitive } from '../lib/crypto';
 import { cacheDelete, cacheGet, cacheSet } from '../lib/redis';
+import { getPendingReviewDbStatus, isPendingReviewStatus } from '../lib/app-status';
 import { wsHub } from '../lib/websocket';
 import { loadApplicationDetail } from '../services/application-service';
 
@@ -55,7 +56,9 @@ export async function adminApplicationRoutes(app: FastifyInstance): Promise<void
       .order('updated_at', { ascending: false });
 
     if (status && status !== 'ALL') {
-      query = query.eq('application_status', status);
+      const resolvedStatus =
+        status === 'PENDING_REVIEW' ? await getPendingReviewDbStatus() : status;
+      query = query.eq('application_status', resolvedStatus);
     }
 
     const { data, error } = await query;
@@ -170,7 +173,7 @@ export async function adminApplicationRoutes(app: FastifyInstance): Promise<void
       const { remarks } = adminApproveSchema.parse(request.body ?? {});
 
       const detail = await loadApplicationDetail(id);
-      if (detail.application.application_status !== 'PENDING_REVIEW') {
+      if (!isPendingReviewStatus(detail.application.application_status)) {
         throw new AppError(
           409,
           'INVALID_TRANSITION',
@@ -242,7 +245,7 @@ export async function adminApplicationRoutes(app: FastifyInstance): Promise<void
       const { remarks } = adminRemarksRequiredSchema.parse(request.body);
 
       const detail = await loadApplicationDetail(id);
-      if (detail.application.application_status !== 'PENDING_REVIEW') {
+      if (!isPendingReviewStatus(detail.application.application_status)) {
         throw new AppError(
           409,
           'INVALID_TRANSITION',
@@ -304,7 +307,7 @@ export async function adminApplicationRoutes(app: FastifyInstance): Promise<void
       const { remarks } = adminRemarksRequiredSchema.parse(request.body);
 
       const detail = await loadApplicationDetail(id);
-      if (detail.application.application_status !== 'PENDING_REVIEW') {
+      if (!isPendingReviewStatus(detail.application.application_status)) {
         throw new AppError(
           409,
           'INVALID_TRANSITION',

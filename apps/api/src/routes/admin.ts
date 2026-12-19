@@ -5,6 +5,7 @@ import { supabaseAdmin } from '../lib/supabase';
 import { sendSuccess } from '../lib/response';
 import { AppError } from '../plugins/error-handler';
 import { cacheGet, cacheSet, getRedisClient } from '../lib/redis';
+import { getPendingReviewDbStatus } from '../lib/app-status';
 import { paymentProvider } from '../services/payment-provider';
 import { documentCleanupWorker } from '../workers/document-cleanup';
 
@@ -18,6 +19,8 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
         return sendSuccess(reply, cached);
       }
 
+      const pendingStatus = await getPendingReviewDbStatus();
+
       const [
         pendingRes,
         changesRes,
@@ -30,7 +33,7 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
         supabaseAdmin
           .from('shop_applications')
           .select('id', { count: 'exact', head: true })
-          .eq('application_status', 'PENDING_REVIEW'),
+          .eq('application_status', pendingStatus),
         supabaseAdmin
           .from('shop_applications')
           .select('id', { count: 'exact', head: true })

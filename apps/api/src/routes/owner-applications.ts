@@ -16,6 +16,7 @@ import { sendSuccess } from '../lib/response';
 import { AppError } from '../plugins/error-handler';
 import { encryptSensitive } from '../lib/crypto';
 import { cacheDelete } from '../lib/redis';
+import { getPendingReviewDbStatus } from '../lib/app-status';
 import { wsHub } from '../lib/websocket';
 import { loadApplicationDetail } from '../services/application-service';
 
@@ -495,11 +496,12 @@ export async function ownerApplicationRoutes(app: FastifyInstance): Promise<void
       );
     }
 
+    const pendingStatus = await getPendingReviewDbStatus();
     const now = new Date().toISOString();
     await supabaseAdmin
       .from('shop_applications')
       .update({
-        application_status: 'PENDING_REVIEW',
+        application_status: pendingStatus,
         submitted_at: now,
       })
       .eq('id', detail.application.id);
@@ -515,7 +517,7 @@ export async function ownerApplicationRoutes(app: FastifyInstance): Promise<void
       reviewer_id: ownerId,
       action: 'SUBMITTED',
       from_status: 'DRAFT',
-      to_status: 'PENDING_REVIEW',
+      to_status: pendingStatus,
       remarks: 'Initial application submitted by shop owner',
     });
 
@@ -557,11 +559,12 @@ export async function ownerApplicationRoutes(app: FastifyInstance): Promise<void
         );
       }
 
+      const pendingStatus = await getPendingReviewDbStatus();
       const now = new Date().toISOString();
       await supabaseAdmin
         .from('shop_applications')
         .update({
-          application_status: 'PENDING_REVIEW',
+          application_status: pendingStatus,
           submitted_at: now,
         })
         .eq('id', detail.application.id);
@@ -577,7 +580,7 @@ export async function ownerApplicationRoutes(app: FastifyInstance): Promise<void
         reviewer_id: ownerId,
         action: 'RESUBMITTED',
         from_status: 'CHANGES_REQUESTED',
-        to_status: 'PENDING_REVIEW',
+        to_status: pendingStatus,
         remarks: 'Application updated and resubmitted by shop owner',
       });
 

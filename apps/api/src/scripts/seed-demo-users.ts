@@ -26,7 +26,16 @@ async function seedDemoUsers(): Promise<void> {
     let userId: string;
     if (existing) {
       userId = existing.id;
-      console.log(`Auth user already exists for ${u.email}`);
+      const { error: updErr } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+        password: u.password,
+        email_confirm: true,
+        user_metadata: { full_name: u.fullName, phone: u.phone },
+      });
+      if (updErr) {
+        console.error(`Failed to update ${u.email}:`, updErr.message);
+        process.exit(1);
+      }
+      console.log(`Updated existing auth user ${u.email}`);
     } else {
       const { data: created, error } = await supabaseAdmin.auth.admin.createUser({
         email: u.email,
