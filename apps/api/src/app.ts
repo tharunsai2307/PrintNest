@@ -82,6 +82,15 @@ export async function buildApp() {
 
   registerErrorHandler(app);
 
+  app.get('/', async () => ({
+    success: true,
+    data: {
+      service: 'quickxerox-api',
+      version: '0.2.0',
+      health: '/api/v1/health',
+    },
+  }));
+
   await app.register(
     async (v1) => {
       await v1.register(healthRoutes);
