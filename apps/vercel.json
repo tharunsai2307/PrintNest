@@ -4,6 +4,7 @@
     "api": {
       "root": "api",
       "framework": "fastify",
+      "entrypoint": "src/app.ts",
       "buildCommand": "npm run build"
     },
     "web": {

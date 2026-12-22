@@ -31,6 +31,20 @@ Apply SQL migrations sequentially (never auto-run at app startup):
 
 ## 4. Backend, Frontend & Worker Deployment
 
+- **Vercel Services (Single Project):**
+  1. Import the repository on Vercel and set **Root Directory** to `apps`.
+  2. Vercel detects [apps/vercel.json](../apps/vercel.json) with two services on one domain:
+     - `api` (Fastify, `entrypoint: src/app.ts`) routed on `/api/(.*)`
+     - `web` (Vite static SPA, `outputDirectory: dist`) routed on `/(.*)`
+  3. Add shared Environment Variables in **Vercel → Project Settings → Environment Variables**:
+     - `NODE_ENV=production`
+     - `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWKS_URL`
+     - `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
+     - `CORS_ORIGIN=https://<your-vercel-domain>` (no wildcard `*`)
+     - `PUBLIC_APP_URL=https://<your-vercel-domain>`
+     - `PAYMENT_ENCRYPTION_KEY=<random-32plus-char-secret>`
+     - Leave `VITE_API_BASE_URL` unset (production defaults automatically to same-origin `/api/v1`).
+  4. Note: Vercel Serverless does not run the background `DocumentCleanupWorker` interval or persistent WebSocket connections continuously; use Docker/Kubernetes or a scheduled cron job for continuous background cleanup and print-agent WebSockets.
 - **Docker Compose:** `docker compose up -d --build` (runs Redis, Fastify API + Cleanup Worker, and Nginx-served React frontend).
 - **Kubernetes:** Apply `infra/k8s/quickxerox.yaml` after creating `quickxerox-api-secrets`.
 
