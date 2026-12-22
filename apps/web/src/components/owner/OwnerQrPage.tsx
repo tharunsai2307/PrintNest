@@ -62,22 +62,24 @@ export function OwnerQrPage() {
 
   const activeQr = qrQuery.data?.qr ?? null;
   const shop = qrQuery.data?.shop;
+  const displayQrUrl =
+    activeQr && shop ? `${window.location.origin}/shop/${shop.public_slug}` : '';
 
   useEffect(() => {
-    if (!activeQr?.qr_url) {
+    if (!displayQrUrl) {
       setQrDataUrl('');
       return;
     }
-    void QRCode.toDataURL(activeQr.qr_url, {
+    void QRCode.toDataURL(displayQrUrl, {
       width: 480,
       margin: 2,
       color: { dark: '#0f172a', light: '#ffffff' },
     }).then(setQrDataUrl);
-  }, [activeQr?.qr_url]);
+  }, [displayQrUrl]);
 
   async function handleCopyUrl() {
-    if (!activeQr?.qr_url) return;
-    await navigator.clipboard.writeText(activeQr.qr_url);
+    if (!displayQrUrl) return;
+    await navigator.clipboard.writeText(displayQrUrl);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   }
@@ -103,7 +105,7 @@ export function OwnerQrPage() {
     });
     doc.addImage(qrDataUrl, 'PNG', 55, 70, 100, 100);
     doc.setFontSize(10);
-    doc.text(activeQr.qr_url, 105, 182, { align: 'center' });
+    doc.text(displayQrUrl, 105, 182, { align: 'center' });
     doc.save(`${shop.public_slug}-poster.pdf`);
   }
 
@@ -205,7 +207,7 @@ export function OwnerQrPage() {
                 />
               ) : null}
               <p className="break-all text-center font-mono text-xs text-muted-foreground">
-                {activeQr.qr_url}
+                {displayQrUrl}
               </p>
               <p className="text-[11px] text-muted-foreground">QR Version v{activeQr.version}</p>
             </CardContent>
