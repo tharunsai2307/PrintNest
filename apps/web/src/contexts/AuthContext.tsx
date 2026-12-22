@@ -31,8 +31,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [sessionExpired, setSessionExpired] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const loadBackendProfile = useCallback(async (): Promise<AuthMeData | null> => {
-    if (!supabase) return null;
+  const loadBackendProfile = useCallback(async (): Promise<{
+    data: AuthMeData | null;
+    error: string | null;
+  }> => {
+    if (!supabase) return { data: null, error: 'Supabase is not configured.' };
 
     const {
       data: { session },
@@ -41,7 +44,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!session) {
       setUser(null);
       setProfile(null);
-      return null;
+      return { data: null, error: 'No active session found after sign-in.' };
     }
 
     try {
@@ -50,22 +53,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setProfile(me.profile);
       setAuthError(null);
       setSessionExpired(false);
-      return me;
+      return { data: me, error: null };
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 401) {
         await supabase.auth.signOut();
         setUser(null);
         setProfile(null);
         setSessionExpired(true);
-        setAuthError('Your session has expired. Please sign in again.');
-        return null;
+        const msg = 'Your session has expired. Please sign in again.';
+        setAuthError(msg);
+        return { data: null, error: msg };
       }
       const message =
         err instanceof Error ? err.message : 'Unable to verify your account session.';
       setAuthError(message);
       setUser(null);
       setProfile(null);
-      return null;
+      return { data: null, error: message };
     }
   }, []);
 
@@ -116,14 +120,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw new Error(error.message);
       }
 
-      const me = await loadBackendProfile();
-      if (!me) {
+      const result = await loadBackendProfile();
+      if (!result.data) {
         throw new Error(
-          'Unable to reach API or verify account profile. Check CORS_ORIGIN and VITE_API_BASE_URL.'
+          result.error ??
+            'Unable to reach API or verify account profile. Check CORS_ORIGIN and VITE_API_BASE_URL.'
         );
       }
 
-      return me.profile.role;
+      return result.data.profile.role;
     },
     [loadBackendProfile]
   );
