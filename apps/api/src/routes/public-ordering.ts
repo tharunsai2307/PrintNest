@@ -16,6 +16,7 @@ import {
 import { env } from '../config/env';
 import { supabaseAdmin } from '../lib/supabase';
 import { sendSuccess } from '../lib/response';
+import { resolvePublicAppUrl } from '../lib/public-url';
 import { AppError } from '../plugins/error-handler';
 import { wsHub } from '../lib/websocket';
 import {
@@ -503,7 +504,7 @@ export async function publicOrderingRoutes(app: FastifyInstance): Promise<void> 
       total_amount: Number(result.total_amount),
       currency: 'INR',
       tracking_token: rawToken,
-      tracking_url: `${env.PUBLIC_APP_URL.replace(/\/$/, '')}/track/${rawToken}`,
+      tracking_url: `${resolvePublicAppUrl(request)}/track/${rawToken}`,
     };
 
     return sendSuccess(reply, responsePayload, 201);

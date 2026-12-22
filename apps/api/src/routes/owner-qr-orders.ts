@@ -1,9 +1,9 @@
 import type { FastifyInstance } from 'fastify';
 import type { Shop, ShopQrCode } from '@quickxerox/shared';
-import { env } from '../config/env';
 import { requireAuth, requireRole } from '../middleware/auth';
 import { supabaseAdmin } from '../lib/supabase';
 import { sendSuccess } from '../lib/response';
+import { resolvePublicAppUrl } from '../lib/public-url';
 import { AppError } from '../plugins/error-handler';
 
 export async function ownerQrAndOrderRoutes(app: FastifyInstance): Promise<void> {
@@ -36,6 +36,18 @@ export async function ownerQrAndOrderRoutes(app: FastifyInstance): Promise<void>
       .eq('is_active', true)
       .maybeSingle<ShopQrCode>();
 
+    const resolvedBase = resolvePublicAppUrl(request);
+    const liveQrUrl = `${resolvedBase}/shop/${shop.public_slug}`;
+    const normalizedQr = activeQr
+      ? {
+          ...activeQr,
+          qr_url:
+            activeQr.qr_url.includes('localhost') || activeQr.qr_url.includes('127.0.0.1')
+              ? liveQrUrl
+              : activeQr.qr_url,
+        }
+      : null;
+
     return sendSuccess(reply, {
       shop: {
         id: shop.id,
@@ -44,7 +56,7 @@ export async function ownerQrAndOrderRoutes(app: FastifyInstance): Promise<void>
         shop_status: shop.shop_status,
         is_accepting_orders: shop.is_accepting_orders,
       },
-      qr: activeQr ?? null,
+      qr: normalizedQr,
     });
   });
 
@@ -90,7 +102,7 @@ export async function ownerQrAndOrderRoutes(app: FastifyInstance): Promise<void>
       if (latest) nextVersion = latest.version + 1;
     }
 
-    const publicUrl = `${env.PUBLIC_APP_URL.replace(/\/$/, '')}/shop/${shop.public_slug}`;
+    const publicUrl = `${resolvePublicAppUrl(request)}/shop/${shop.public_slug}`;
 
     const { data: created, error } = await supabaseAdmin
       .from('shop_qr_codes')
