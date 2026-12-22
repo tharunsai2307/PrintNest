@@ -19,7 +19,10 @@ export function useRealtimeNotifications(enabled: boolean) {
       } = await supabase.auth.getSession();
       if (!session?.access_token || closed) return;
 
-      const wsBase = webEnv.VITE_API_BASE_URL.replace(/^http/, 'ws').replace(/\/$/, '');
+      const baseUrl = webEnv.VITE_API_BASE_URL.startsWith('/')
+        ? `${window.location.origin}${webEnv.VITE_API_BASE_URL}`
+        : webEnv.VITE_API_BASE_URL;
+      const wsBase = baseUrl.replace(/^http/, 'ws').replace(/\/$/, '');
       socket = new WebSocket(`${wsBase}/ws?token=${encodeURIComponent(session.access_token)}`);
 
       socket.onmessage = () => {
